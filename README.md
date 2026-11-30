@@ -7,7 +7,15 @@ Googleアカウントでログインすると、PCとスマホで同じデータ
 
 | ファイル | 内容 |
 |---|---|
-| `index.html` | アプリ本体 |
+| `index.html` | HTMLの骨組み（Firebase・ライブラリ・`js/main.js` を読み込む） |
+| `css/app.css` | 画面のスタイル |
+| `js/main.js` | アプリの入口（タブ・シート・お知らせ） |
+| `js/store.js` | データの保存（Firebase／この端末） |
+| `js/lib/` | 日付・設定・カテゴリ・予定の計算・睡眠の計算（画面に触れない関数。`node --test` で試せる） |
+| `js/ui/common.js` | 共通の画面部品（アイコン・シート・タグなど） |
+| `js/views/` | 各画面（ホーム・マンスリー・時間割・ToDo・ヘルスなど） |
+| `js/sheets/` | 下から出る入力シート（予定・実績・睡眠・家事など） |
+| `tests/` | `npm test`（関数のテスト）と `npm run smoke`（Playwright で開いて各タブを押す通しテスト） |
 | `firebase-config.js` | Firebase の接続設定（下の手順で値を入れる） |
 | `firestore.rules` | データベースのルール（本人だけが読み書きできる） |
 | `manifest.webmanifest`, `sw.js`, `icons/` | ホーム画面に追加するための設定とアイコン |

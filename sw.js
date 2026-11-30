@@ -1,6 +1,6 @@
 // アプリの画面をキャッシュして、電波が弱いときも開けるようにする
-var CACHE = 'schedule-book-v13';
-var SHELL = ['./', 'index.html', 'firebase-config.js', 'vendor/htm-preact.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-32.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+var CACHE = 'schedule-book-v14';
+var SHELL = ['./', 'index.html', 'css/app.css', 'js/lib/cats.js', 'js/lib/date.js', 'js/lib/plan.js', 'js/lib/settings.js', 'js/lib/sleep.js', 'js/main.js', 'js/sheets/ActualSheet.js', 'js/sheets/EventSheet.js', 'js/sheets/InboxSheet.js', 'js/sheets/SleepSheet.js', 'js/sheets/TaskSheet.js', 'js/sheets/WorkSheet.js', 'js/store.js', 'js/ui/common.js', 'js/views/health.js', 'js/views/home.js', 'js/views/login.js', 'js/views/monthly.js', 'js/views/settings.js', 'js/views/shopping.js', 'js/views/sleeplog.js', 'js/views/timetable.js', 'js/views/todo.js', 'firebase-config.js', 'vendor/htm-preact.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-32.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });

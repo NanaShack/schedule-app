@@ -1,0 +1,39 @@
+import { parse, toMin, isHoliday, isNatHoliday } from './date.js';
+import { emptyDay } from './settings.js';
+import { canOverlap } from './cats.js';
+
+/* ---------- 計算 ---------- */
+export function getDay(days, date) { return days[date] || emptyDay(date); }
+export function workApplies(settings, day) {
+  if (day.workOff === true) return false;
+  if (day.workOff === false) return true;
+  var d = parse(day.date).getDay();
+  if (settings.work.days.indexOf(d) === -1) return false;
+  if (settings.work.skipHoliday && isNatHoliday(day.date)) return false;
+  return true;
+}
+export function planItems(settings, day) {
+  var items = [];
+  if (workApplies(settings, day)) items.push({ key: 'work', src: 'work', title: '仕事', cat: 'work', start: toMin(settings.work.start), end: toMin(settings.work.end) });
+  day.events.forEach(function (e) { if (!e.allDay && e.start) items.push({ key: 'e:' + e.id, src: 'event', id: e.id, title: e.title, cat: e.cat, start: toMin(e.start), end: Math.max(toMin(e.end || e.start), toMin(e.start) + 15) }); });
+  day.tasks.forEach(function (t) { if (t.start) items.push({ key: 't:' + t.id, src: 'task', id: t.id, title: t.title, cat: t.cat, start: toMin(t.start), end: toMin(t.end) || toMin(t.start) + (t.min || 30), done: t.done }); });
+  items.forEach(function (it) { if (it.end <= it.start) it.end += 1440; });
+  return items.sort(function (a, b) { return a.start - b.start; });
+}
+export function actualItems(day) {
+  return day.actuals.map(function (a) { var s = toMin(a.start), e = toMin(a.end); if (e <= s) e += 1440; return { key: 'a:' + a.id, src: 'actual', id: a.id, link: a.link, title: a.title, cat: a.cat, start: s, end: e }; }).sort(function (a, b) { return a.start - b.start; });
+}
+export function findConflicts(cm, cand, others) {
+  return others.filter(function (o) { return o.key !== cand.key && o.start < cand.end && cand.start < o.end && !canOverlap(cm, cand.cat, o.cat); });
+}
+export function goalFor(settings, date) {
+  var g = isHoliday(date) ? settings.goal.holiday : settings.goal.weekday;
+  var b = toMin(g.bed), w = toMin(g.wake);
+  var m = w - b; if (m <= 0) m += 1440;
+  return { bed: g.bed, wake: g.wake, min: m, holiday: isHoliday(date) };
+}
+export function taskStats(day) {
+  var c = day.tasks.filter(function (t) { return t.kind === 'chore'; }), t = day.tasks.filter(function (x) { return x.kind !== 'chore'; });
+  var cd = c.filter(function (x) { return x.done; }).length, td = t.filter(function (x) { return x.done; }).length;
+  return { total: day.tasks.length, done: cd + td, choreTotal: c.length, choreDone: cd, todoTotal: t.length, todoDone: td };
+}
