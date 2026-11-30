@@ -244,6 +244,21 @@ try {
     await page.waitForSelector('[aria-label^="にじさんじ○○杯(大会)"]');
     await page.click('nav.nav button:has-text("ホーム")');
     await page.waitForSelector('text=にじさんじ○○杯(大会)');
+    // 出場決定のライブ(本番)はカレンダーのマスに★つきで出る。出場しそうの大会はマスには出ない
+    await page.click('nav.nav button:has-text("マンスリー")');
+    await page.click('button:text-is("イベント")');
+    await page.click('button:has-text("＋ イベントを追加")');
+    await page.fill('#ky-name', '○○ライブ');
+    await page.click('.seg[aria-label="状態"] button:text-is("出場決定")');
+    await page.click('button:has-text("＋ 日時を追加")');
+    await page.selectOption('#ky-t0', 'live');
+    await page.fill('#ky-d0', '2026-11-30');
+    await page.fill('#ky-s0', '18:00');
+    await page.click('.sheet button:text-is("保存"), [role=dialog] button:text-is("保存")');
+    await page.click('button:text-is("予定")');
+    const cell = 'button.cell[aria-label^="11月30日"]';
+    await page.waitForSelector(cell + ' .ev:has-text("★○○ライブ(ライブ)")');
+    if ((await page.textContent(cell)).includes('にじさんじ○○杯')) fail('maybe tournament shown in calendar cell');
   }
   // 考えごと: 貼り付けて取り込む → やることへ → GitHub 同期(api.github.com は偽の応答)
   {

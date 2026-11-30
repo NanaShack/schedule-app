@@ -1,7 +1,7 @@
 import { DOW, ymd, parse, todayStr, toMin, isNatHoliday, jpDate } from '../lib/date.js';
 import { catMap, colorOf, catName } from '../lib/cats.js';
 import { getDay } from '../lib/plan.js';
-import { koyanagiEventsFor, sortKoyanagi, slotText, slotTypeName } from '../lib/koyanagi.js';
+import { koyanagiEventsFor, sortKoyanagi, slotText, slotTypeName, calendarEvents } from '../lib/koyanagi.js';
 import { I, ART, safeUrl, TagSheet, Seg, Gear, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState, useEffect } = window.htmPreact;
 
@@ -94,8 +94,9 @@ export function Monthly(props) {
         var dcls = 'd' + (c.dow === 0 || isNatHoliday(c.date) ? ' sun' : c.dow === 6 ? ' sat' : '');
         var body;
         if (sub === 'plan') {
-          var evs = evsOf(c.date).filter(passTag).sort(function (a, b) { return (a.allDay ? -1 : toMin(a.start)) - (b.allDay ? -1 : toMin(b.start)); });
-          body = html`${evs.slice(0, 2).map(function (e) { var tg = tagsOf(settings, e); return html`<span class="ev" style=${'--c:' + colorOf(cm, e.cat) + (e.maybe ? ';opacity:.5' : '')}>${tg.length > 0 && html`<span style=${'color:' + tg[0].color + ';margin-right:1px'}>●</span>`}${e.title}</span>`; })}${evs.length > 2 && html`<span class="more">ほか${evs.length - 2}件</span>`}`;
+          /* 出場決定の小柳の本番(大会・ライブなど)を先頭に★つきで。小柳のスクリム・告知・出場しそうはマスには出さない(下の一覧には出る) */
+          var evs = calendarEvents(evsOf(c.date).filter(passTag));
+          body = html`${evs.slice(0, 2).map(function (e) { var tg = tagsOf(settings, e); return html`<span class="ev" style=${'--c:' + colorOf(cm, e.cat) + (e.kyMain ? ';font-weight:700' : '')}>${e.kyMain ? html`<span style="margin-right:1px">★</span>` : tg.length > 0 && html`<span style=${'color:' + tg[0].color + ';margin-right:1px'}>●</span>`}${e.title}</span>`; })}${evs.length > 2 && html`<span class="more">ほか${evs.length - 2}件</span>`}`;
         } else {
           body = html`${d && d.note && html`<span class="note">${d.note.split('\n')[0]}</span>`}`;
         }

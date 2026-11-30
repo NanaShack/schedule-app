@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { koyanagiEventsFor } from '../js/lib/koyanagi.js';
+import { koyanagiEventsFor, slotTypeName, calendarEvents } from '../js/lib/koyanagi.js';
 
 function mk(status) {
   return [{ id: 'k1', name: 'にじさんじ○○杯', status: status || 'confirmed', memo: '', link: '', slots: [
@@ -31,4 +31,36 @@ test('出場しそうは maybe、ほかの日は空', function () {
   assert.equal(koyanagiEventsFor('2026-12-20', mk('maybe'))[0].maybe, true);
   assert.deepEqual(koyanagiEventsFor('2026-12-11', mk()), []);
   assert.deepEqual(koyanagiEventsFor('2026-12-11', null), []);
+});
+
+test('slot types include ライブ・本番・リハーサル, and live/main default to 120 minutes', function () {
+  assert.equal(slotTypeName('live'), 'ライブ');
+  assert.equal(slotTypeName('main'), '本番');
+  assert.equal(slotTypeName('rehearsal'), 'リハーサル');
+  var items = [{ id: 'e', name: '○○ライブ', status: 'confirmed', slots: [{ id: 's', type: 'live', date: '2026-12-24', start: '18:00' }, { id: 'r', type: 'rehearsal', date: '2026-12-23', start: '13:00' }] }];
+  var live = koyanagiEventsFor('2026-12-24', items)[0];
+  assert.equal(live.title, '○○ライブ(ライブ)');
+  assert.equal(live.end, '20:00');
+  assert.equal(live.kyMain, true);
+  assert.equal(koyanagiEventsFor('2026-12-23', items)[0].kyMain, false); // リハーサルは本番ではない
+});
+
+test('kyMain only for confirmed 大会・ライブ・本番', function () {
+  var mk = function (status, type) { return [{ id: 'e', name: 'X', status: status, slots: [{ id: 's', type: type, date: '2026-12-20' }] }]; };
+  assert.equal(koyanagiEventsFor('2026-12-20', mk('confirmed', 'tournament'))[0].kyMain, true);
+  assert.equal(koyanagiEventsFor('2026-12-20', mk('confirmed', 'main'))[0].kyMain, true);
+  assert.equal(koyanagiEventsFor('2026-12-20', mk('maybe', 'tournament'))[0].kyMain, false);
+  assert.equal(koyanagiEventsFor('2026-12-20', mk('confirmed', 'scrim'))[0].kyMain, false);
+  assert.equal(koyanagiEventsFor('2026-12-20', mk('confirmed', 'announce'))[0].kyMain, false);
+});
+
+test('calendarEvents: confirmed main first, hides other koyanagi slots, keeps normal events', function () {
+  var normal = [{ id: 'n1', title: '歯医者', start: '10:00', allDay: false }, { id: 'n2', title: '買い物', start: '09:00', allDay: false }];
+  var ky = koyanagiEventsFor('2026-12-20', [
+    { id: 'a', name: 'A杯', status: 'confirmed', slots: [{ id: 's1', type: 'tournament', date: '2026-12-20', start: '19:00' }] },
+    { id: 'b', name: 'B杯', status: 'maybe', slots: [{ id: 's2', type: 'tournament', date: '2026-12-20', start: '20:00' }] },
+    { id: 'c', name: 'C杯', status: 'confirmed', slots: [{ id: 's3', type: 'scrim', date: '2026-12-20' }] }
+  ]);
+  var r = calendarEvents(normal.concat(ky));
+  assert.deepEqual(r.map(function (e) { return e.title; }), ['A杯(大会)', '買い物', '歯医者']);
 });

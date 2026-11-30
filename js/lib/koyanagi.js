@@ -1,7 +1,9 @@
 import { toMin, hm2, parse, DOW } from './date.js';
 
 /* 小柳イベント帳:イベントの日時を、その日の「配信予定」の予定(保存しない仮の予定)に変える */
-export var SLOT_TYPES = [['tournament', '大会'], ['scrim', 'スクリム'], ['announce', '告知']];
+export var SLOT_TYPES = [['tournament', '大会'], ['live', 'ライブ'], ['main', '本番'], ['scrim', 'スクリム'], ['rehearsal', 'リハーサル'], ['announce', '告知']];
+/* 本番にあたる種類。出場決定のものはマンスリーのカレンダーにも出す */
+export var MAIN_TYPES = ['tournament', 'live', 'main'];
 export function slotTypeName(t) { var x = SLOT_TYPES.filter(function (o) { return o[0] === t; })[0]; return x ? x[1] : ''; }
 
 export function koyanagiEventsFor(date, items) {
@@ -13,9 +15,10 @@ export function koyanagiEventsFor(date, items) {
       var name = ev.name || '(名前なし)';
       var title = name + '(' + slotTypeName(sl.type) + (sl.type === 'announce' && sl.channel ? '・' + sl.channel : '') + ')';
       var end = sl.end || null;
-      if (sl.start && !end) end = hm2(toMin(sl.start) + (sl.type === 'tournament' ? 120 : 60));
+      var isMain = MAIN_TYPES.indexOf(sl.type) !== -1;
+      if (sl.start && !end) end = hm2(toMin(sl.start) + (isMain ? 120 : 60));
       out.push({ id: 'ky:' + ev.id + ':' + sl.id, title: title, cat: 'stream', tags: ['tag-koyanagi'], allDay: !sl.start,
-        start: sl.start || null, end: sl.start ? end : null, maybe: ev.status === 'maybe', ky: { eventId: ev.id } });
+        start: sl.start || null, end: sl.start ? end : null, maybe: ev.status === 'maybe', kyMain: isMain && ev.status === 'confirmed', ky: { eventId: ev.id } });
     });
   });
   return out;
@@ -29,4 +32,12 @@ export function sortKoyanagi(items) {
 export function slotText(sl) {
   var d = parse(sl.date);
   return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')' + (sl.start ? ' ' + sl.start + (sl.end ? '〜' + sl.end : '〜') : '') + (sl.type === 'announce' && sl.channel ? ' ' + sl.channel : '');
+}
+
+/* マンスリーのカレンダーのマス用:出場決定の本番を先頭に。小柳のそれ以外(スクリム・告知・出場しそう)はマスには出さない(日付の一覧には出る) */
+export function calendarEvents(evs) {
+  var key = function (e) { return e.allDay ? -1 : toMin(e.start) || 0; };
+  var main = evs.filter(function (e) { return e.ky && e.kyMain; }).sort(function (a, b) { return key(a) - key(b); });
+  var rest = evs.filter(function (e) { return !e.ky; }).sort(function (a, b) { return key(a) - key(b); });
+  return main.concat(rest);
 }
