@@ -254,6 +254,12 @@ try {
     await page.selectOption('#ky-t0', 'live');
     await page.fill('#ky-d0', '2026-11-30');
     await page.fill('#ky-s0', '18:00');
+    // スクリムは時間の欄が出ない(時間なしの予定)
+    await page.click('button:has-text("＋ 日時を追加")');
+    await page.selectOption('#ky-t1', 'scrim');
+    if (await page.$('#ky-s1')) fail('scrim slot shows time inputs');
+    if ((await page.$$eval('#ky-t0 option', os => os.map(o => o.textContent))).includes('リハーサル')) fail('リハーサル still offered');
+    await page.fill('#ky-d1', '2026-11-28');
     await page.click('.sheet button:text-is("保存"), [role=dialog] button:text-is("保存")');
     await page.click('button:text-is("予定")');
     const cell = 'button.cell[aria-label^="11月30日"]';

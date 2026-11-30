@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { koyanagiEventsFor, slotTypeName, calendarEvents } from '../js/lib/koyanagi.js';
+import { koyanagiEventsFor, slotTypeName, calendarEvents, SLOT_TYPES } from '../js/lib/koyanagi.js';
 
 function mk(status) {
   return [{ id: 'k1', name: 'にじさんじ○○杯', status: status || 'confirmed', memo: '', link: '', slots: [
@@ -33,16 +33,24 @@ test('出場しそうは maybe、ほかの日は空', function () {
   assert.deepEqual(koyanagiEventsFor('2026-12-11', null), []);
 });
 
-test('slot types include ライブ・本番・リハーサル, and live/main default to 120 minutes', function () {
+test('slot types: 大会・ライブ・本番・スクリム・告知 (no リハーサル), live/main default to 120 minutes', function () {
+  assert.deepEqual(SLOT_TYPES.map(function (o) { return o[1]; }), ['大会', 'ライブ', '本番', 'スクリム', '告知']);
   assert.equal(slotTypeName('live'), 'ライブ');
   assert.equal(slotTypeName('main'), '本番');
-  assert.equal(slotTypeName('rehearsal'), 'リハーサル');
-  var items = [{ id: 'e', name: '○○ライブ', status: 'confirmed', slots: [{ id: 's', type: 'live', date: '2026-12-24', start: '18:00' }, { id: 'r', type: 'rehearsal', date: '2026-12-23', start: '13:00' }] }];
+  var items = [{ id: 'e', name: '○○ライブ', status: 'confirmed', slots: [{ id: 's', type: 'live', date: '2026-12-24', start: '18:00' }] }];
   var live = koyanagiEventsFor('2026-12-24', items)[0];
   assert.equal(live.title, '○○ライブ(ライブ)');
   assert.equal(live.end, '20:00');
   assert.equal(live.kyMain, true);
-  assert.equal(koyanagiEventsFor('2026-12-23', items)[0].kyMain, false); // リハーサルは本番ではない
+});
+
+test('スクリム is always a no-time (all-day) item, even if a time was saved', function () {
+  var items = [{ id: 'e', name: 'X杯', status: 'confirmed', slots: [{ id: 's', type: 'scrim', date: '2026-12-14', start: '20:00', end: '22:00' }] }];
+  var sc = koyanagiEventsFor('2026-12-14', items)[0];
+  assert.equal(sc.allDay, true);
+  assert.equal(sc.start, null);
+  assert.equal(sc.end, null);
+  assert.equal(sc.title, 'X杯(スクリム)');
 });
 
 test('kyMain only for confirmed 大会・ライブ・本番', function () {

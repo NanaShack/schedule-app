@@ -1,5 +1,5 @@
 import { uid } from '../lib/date.js';
-import { SLOT_TYPES } from '../lib/koyanagi.js';
+import { SLOT_TYPES, NO_TIME_TYPES } from '../lib/koyanagi.js';
 import { ART, Sheet, Seg } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
 
@@ -19,7 +19,7 @@ export function KoyanagiSheet(props) {
     if (!q) return;
     var slots = v.slots.filter(function (s) { return s.date; }).map(function (s) {
       var o = { id: s.id, type: s.type, date: s.date };
-      if (s.start) { o.start = s.start; if (s.end) o.end = s.end; }
+      if (s.start && NO_TIME_TYPES.indexOf(s.type) === -1) { o.start = s.start; if (s.end) o.end = s.end; }
       if (s.type === 'announce' && s.channel && s.channel.trim()) o.channel = s.channel.trim();
       return o;
     });
@@ -48,14 +48,14 @@ export function KoyanagiSheet(props) {
             <input id=${'ky-d' + i} type="date" class="timein" value=${s.date} onChange=${function (e) { setSlot(i, 'date', e.target.value); }} />
             <button class="stepper" aria-label="この日時を削除" onClick=${function () { removeSlot(i); }}>×</button>
           </div>
-          <div class="row" style="gap:6px;flex-wrap:wrap">
+          ${NO_TIME_TYPES.indexOf(s.type) !== -1 ? html`<span class="muted" style="font-size:11px">スクリムは時間を決めない予定として入ります</span>` : html`<div class="row" style="gap:6px;flex-wrap:wrap">
             <label class="sr" for=${'ky-s' + i}>開始</label>
             <input id=${'ky-s' + i} type="time" class="timein" value=${s.start || ''} onChange=${function (e) { setSlot(i, 'start', e.target.value); }} />
             <span class="muted">〜</span>
             <label class="sr" for=${'ky-e' + i}>終了</label>
             <input id=${'ky-e' + i} type="time" class="timein" value=${s.end || ''} onChange=${function (e) { setSlot(i, 'end', e.target.value); }} />
             <span class="muted" style="font-size:11px">時間は分かれば入れます</span>
-          </div>
+          </div>`}
           ${s.type === 'announce' && html`<label class="field" for=${'ky-c' + i}>チャンネル<input id=${'ky-c' + i} class="input" value=${s.channel || ''} onInput=${function (e) { setSlot(i, 'channel', e.target.value); }} placeholder="例：運営チャンネル" /></label>`}
         </div>`;
       })}
