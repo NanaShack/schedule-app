@@ -19,21 +19,53 @@ export var DEFAULT_SETTINGS = {
     { id: 'outing-other', name: 'その他のお出かけ', color: '#E8C55A', parent: 'outing' },
     { id: 'errand', name: '用事', color: '#E07A7A', rule: 'none', allow: [] },
     { id: 'study', name: '勉強', color: '#A48BD6', rule: 'none', allow: [] },
-    { id: 'other', name: 'その他', color: '#BDB7B0', rule: 'any', allow: [] }
-  ]
+    { id: 'other', name: 'その他', color: '#BDB7B0', rule: 'any', allow: [] },
+    { id: 'commute', name: '通勤', color: '#7EC8E8', rule: 'none', allow: [] },
+    { id: 'life', name: '生活', color: '#F0A86E', rule: 'any', allow: [] }
+  ],
+  commute: { car: { go: 40, back: 40 }, train: { go: 60, back: 60 }, default: 'car' },
+  routines: { weekday: [], holiday: [] },
+  links: [
+    { name: 'boki3', url: 'https://nanashack.github.io/boki3/' },
+    { name: 'hondana', url: 'https://nanashack.github.io/hondana/' },
+    { name: 'study-notes', url: 'https://nanashack.github.io/study-notes/' }
+  ],
+  autoTodos: { weight: true, steps: true },
+  suggestLast: {},
+  bookIncludeDone: false
 };
 export var PALETTE = ['#8A93A3', '#B08A6A', '#ACAFD4', '#5A5FAA', '#6DB58A', '#EE9AC0', '#E8C55A', '#E07A7A', '#A48BD6', '#7EC8E8', '#BDB7B0', '#F0A86E'];
 export function fillShopping(v) { v = v || {}; return { items: Array.isArray(v.items) ? v.items : [], history: Array.isArray(v.history) ? v.history : [] }; }
 export function emptyDay(date) { return { date: date, events: [], tasks: [], actuals: [], wake: null, bed: null, note: '', workOff: null, steps: null }; }
+function ensureById(list, defs) {
+  var out = list.slice();
+  defs.forEach(function (def) { if (!out.some(function (x) { return x && x.id === def.id; })) out.push(JSON.parse(JSON.stringify(def))); });
+  return out;
+}
+function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
 export function fillSettings(s) {
   var d = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  var req = function (id) { return DEFAULT_SETTINGS.cats.filter(function (c) { return c.id === id; })[0]; };
+  var reqCats = [req('commute'), req('life')];
+  var reqTags = DEFAULT_SETTINGS.tags;
   if (!s) return d;
+  var cm = obj(s.commute), rt = obj(s.routines), at = obj(s.autoTodos);
   return {
     work: Object.assign(d.work, s.work || {}),
     goal: { weekday: Object.assign(d.goal.weekday, (s.goal || {}).weekday || {}), holiday: Object.assign(d.goal.holiday, (s.goal || {}).holiday || {}) },
     chores: Array.isArray(s.chores) ? s.chores : d.chores,
-    cats: Array.isArray(s.cats) && s.cats.length ? s.cats : d.cats,
-    tags: Array.isArray(s.tags) ? s.tags : d.tags,
-    monthNotes: s.monthNotes && typeof s.monthNotes === 'object' ? s.monthNotes : {}
+    cats: ensureById(Array.isArray(s.cats) && s.cats.length ? s.cats : d.cats, reqCats),
+    tags: ensureById(Array.isArray(s.tags) ? s.tags : d.tags, reqTags),
+    monthNotes: s.monthNotes && typeof s.monthNotes === 'object' ? s.monthNotes : {},
+    commute: {
+      car: Object.assign(d.commute.car, obj(cm.car)),
+      train: Object.assign(d.commute.train, obj(cm.train)),
+      default: cm.default === 'train' || cm.default === 'car' ? cm.default : d.commute.default
+    },
+    routines: { weekday: Array.isArray(rt.weekday) ? rt.weekday : [], holiday: Array.isArray(rt.holiday) ? rt.holiday : [] },
+    links: Array.isArray(s.links) ? s.links : d.links,
+    autoTodos: Object.assign(d.autoTodos, at),
+    suggestLast: obj(s.suggestLast),
+    bookIncludeDone: typeof s.bookIncludeDone === 'boolean' ? s.bookIncludeDone : false
   };
 }
