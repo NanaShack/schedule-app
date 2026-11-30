@@ -35,6 +35,19 @@ try {
     await page.waitForTimeout(150);
     if (!(await page.$('nav.nav'))) fail('nav gone after ' + n);
   }
+  // 家事のチェックが実績に残る
+  await page.click('nav.nav button:has-text("ToDo")');
+  await page.click('button[aria-label="家事・ToDoを追加"]');
+  await page.click('.chips button.chip >> nth=0');
+  await page.click('button:has-text("件を追加")');
+  await page.click('button[aria-pressed="false"][aria-label$="を完了にする"] >> nth=0');
+  await page.waitForSelector('button[aria-pressed="true"][aria-label$="を未完了に戻す"]');
+  await page.click('.seg button:has-text("実績")');
+  await page.waitForSelector('text=→ 実際');
+  await page.click('.seg button:has-text("予定")');
+  await page.click('button[aria-pressed="true"][aria-label$="を未完了に戻す"]');
+  await page.click('.seg button:has-text("実績")');
+  if ((await page.textContent('body')).includes('→ 実際')) fail('uncheck left actual');
   // 通勤と毎日の型(2026-11-30 は月曜)
   await page.click('button[aria-label="設定"]');
   await page.waitForSelector('text=毎日の型');

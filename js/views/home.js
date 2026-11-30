@@ -2,6 +2,7 @@ import { DOW, pad, parse, addDays, todayStr, toMin, hm, signed, jpDate, nowMin, 
 import { fillShopping } from '../lib/settings.js';
 import { catMap, colorOf, catName, inkFor, isBand } from '../lib/cats.js';
 import { getDay, goalFor, planItems, commuteMode, workApplies } from '../lib/plan.js';
+import { checkTask, uncheckTask } from '../lib/tasks.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
 import { ART, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
 const { html } = window.htmPreact;
@@ -47,10 +48,7 @@ export function Home(props) {
   }
   function toggleTask(x) {
     var on = !x.done;
-    props.store.setDay(t, function (d) {
-      d.tasks.forEach(function (y) { if (y.id === x.id) { y.done = on; y.doneAt = on ? Date.now() : null; } });
-      return d;
-    });
+    props.store.setDay(t, function (d) { return on ? checkTask(d, x.id, Date.now()) : uncheckTask(d, x.id); });
   }
   function flowRow(it) {
     var band = isBand(cm, it.cat), color = colorOf(cm, it.cat);

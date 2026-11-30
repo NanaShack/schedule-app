@@ -1,6 +1,8 @@
-import { toMin, hm, hm2, jpDate, uid } from '../lib/date.js';
-import { catMap } from '../lib/cats.js';
-import { getDay, planItems, findConflicts } from '../lib/plan.js';
+import { toMin, hm, hm2, jpDate, uid, todayStr, nowMin } from '../lib/date.js';
+import { catMap, isBand } from '../lib/cats.js';
+import { getDay, planItems, actualItems, findConflicts, goalFor } from '../lib/plan.js';
+import { freeSlots, placeChores } from '../lib/free.js';
+import { completeTaskAt } from '../lib/tasks.js';
 import { ART, Sheet, Seg, Switch, CatChips, ConflictNote } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
 
@@ -10,9 +12,12 @@ export function TaskSheet(props) {
   var editing = props.task;
   var kindS = useState(editing ? (editing.kind === 'chore' ? 'chore' : 'todo') : 'chore');
   var kind = kindS[0];
+  function setKind(k) { kindS[1](k); if (!editing) timed[1](k === 'chore'); }
   var picked = useState([]);
   var draft = useState(''), draftMin = useState(30), saveToList = useState(true);
-  var timed = useState(editing ? !!editing.start : false);
+  var timed = useState(editing ? !!editing.start : true);
+  var touched = useState(false);
+  var doneEnd = useState(editing && editing.end ? editing.end : hm2(nowMin())), doneStart = useState('');
   var start = useState(editing && editing.start ? editing.start : '19:00');
   var todo = useState(editing ? { title: editing.title, cat: editing.cat, end: editing.end || '20:00' } : { title: '', cat: 'other', end: '20:00' });
   var del = useState(false);
@@ -23,12 +28,19 @@ export function TaskSheet(props) {
     props.toast('「いつかやる」に移しました'); props.onClose();
   }
 
-  // 家事：選んだ順に10分あけて並べる
+  // 家事：空き時間の先頭へ選んだ順に仮置き。置けないものは start(19:00) から10分あけて並べる
   var plan = [];
   if (kind === 'chore' && !editing) {
-    var cursor = toMin(start[0]);
+    var gl = goalFor(settings, props.date), dayS = toMin(gl.wake), dayE = toMin(gl.bed);
+    if (dayE <= dayS || dayE < 720) dayE += 1440;
+    var occupied = planItems(settings, day).concat(actualItems(day)).filter(function (o) { return !isBand(cm, o.cat); });
+    var slots = freeSlots(occupied, dayS, dayE, { from: props.date === todayStr() ? nowMin() : null });
+    var placed = touched[0] ? picked[0].map(function () { return null; }) : placeChores(picked[0], slots);
+    var cursor = toMin(start[0]), usedFallback = false;
     picked[0].forEach(function (p, i) {
-      var s0 = cursor + (i > 0 ? 10 : 0); var e0 = s0 + p.min; cursor = e0;
+      var r = placed[i], s0, e0;
+      if (r) { s0 = r.start; e0 = r.end; }
+      else { s0 = cursor + (usedFallback ? 10 : 0); e0 = s0 + p.min; cursor = e0; usedFallback = true; }
       plan.push({ name: p.name, min: p.min, start: s0, end: e0, i: i });
     });
   }
@@ -82,6 +94,11 @@ export function TaskSheet(props) {
     }
     props.onClose();
   }
+  function completeHere() {
+    var r = { end: doneEnd[0] }; if (doneStart[0]) r.start = doneStart[0];
+    props.store.setDay(props.date, function (d) { return completeTaskAt(d, editing.id, r, Date.now()); });
+    props.toast('完了にしました'); props.onClose();
+  }
   function remove() {
     props.store.setDay(props.date, function (d) { d.tasks = d.tasks.filter(function (t) { return t.id !== editing.id; }); d.actuals = d.actuals.filter(function (a) { return a.link !== 't:' + editing.id; }); return d; });
     props.toast('削除しました'); props.onClose();
@@ -90,7 +107,7 @@ export function TaskSheet(props) {
 
   return html`<${Sheet} title="追加" onClose=${props.onClose}>
     <div class="between"><div class="row" style="gap:10px">${ART.washer}<h2 class="h2" style="font-size:18px">${editing ? '編集する' : '追加する'}</h2></div><span class="muted" style="font-size:13px">${jpDate(props.date)}</span></div>
-    ${!editing && html`<${Seg} label="種類" value=${kind} onChange=${kindS[1]} options=${[['chore', '家事'], ['todo', 'ToDo']]} />`}
+    ${!editing && html`<${Seg} label="種類" value=${kind} onChange=${setKind} options=${[['chore', '家事'], ['todo', 'ToDo']]} />`}
     ${editing && editing.kind === 'chore' && html`<p style="margin:0;font-size:16px;font-weight:700">${editing.title}<span class="num muted" style="font-size:12px;margin-left:8px">${editing.min || 30}分</span></p>`}
 
     ${!editing && kind === 'chore' && html`
@@ -120,7 +137,7 @@ export function TaskSheet(props) {
       <div class="between"><span style="font-size:14px;font-weight:500">時間を決める</span><${Switch} label="時間を決める" on=${timed[0]} onChange=${timed[1]} /></div>
       ${timed[0] && html`<div class="row" style="flex-wrap:wrap;gap:10px">
         <label for="tk-start" style="font-size:13px;color:var(--fg-2)">開始</label>
-        <input id="tk-start" type="time" class="timein" value=${start[0]} onChange=${function (e) { if (e.target.value) start[1](e.target.value); }} />
+        <input id="tk-start" type="time" class="timein" value=${kind === 'chore' && !editing && !touched[0] && plan.length ? hm2(plan[0].start) : start[0]} onChange=${function (e) { if (e.target.value) { start[1](e.target.value); touched[1](true); } }} />
         ${kind === 'todo' && !editing || (editing && editing.kind !== 'chore') ? html`<label for="tk-end" style="font-size:13px;color:var(--fg-2)">終了</label><input id="tk-end" type="time" class="timein" value=${todo[0].end} onChange=${function (e) { if (e.target.value) todo[1](Object.assign({}, todo[0], { end: e.target.value })); }} />`
         : html`<span style="font-size:13px;color:var(--fg-2)">→ 終了</span><span class="num" style="font-size:16px;font-weight:600;padding:6px 10px;border-radius:8px;background:var(--accent-soft);color:var(--accent)">${editing ? hm(toMin(start[0]) + (editing.min || 30)) : plan.length ? hm(plan[plan.length - 1].end) : '--:--'}</span><span class="muted" style="font-size:11px">自動</span>`}
       </div>`}
@@ -136,10 +153,20 @@ export function TaskSheet(props) {
           </div>`;
         }) : html`<span class="muted" style="font-size:13px">家事を選ぶと、ここに時間の並びが出ます</span>`}
       </div>
-      <span class="muted" style="font-size:11px">選んだ順に、10分ずつあけて続けて入ります。−／+ はこの日だけの調整です。</span>`}
+      <span class="muted" style="font-size:11px">空いている時間に、選んだ順で仮置きします（開始を変えると10分ずつあけて並べます）。−／+ はこの日だけの調整です。</span>`}
       ${timed[0] && html`<${ConflictNote} cm=${cm} list=${conflicts} />`}
     </div>
 
+    ${editing && !editing.done && html`<div class="stack" style="border-top:1px solid var(--line-2);padding-top:12px;gap:10px">
+      <span style="font-size:14px;font-weight:500">終わった時刻を入れて完了</span>
+      <div class="row" style="flex-wrap:wrap;gap:10px">
+        <label for="tk-dstart" style="font-size:13px;color:var(--fg-2)">開始（任意）</label>
+        <input id="tk-dstart" type="time" class="timein" value=${doneStart[0]} onChange=${function (e) { doneStart[1](e.target.value); }} />
+        <label for="tk-dend" style="font-size:13px;color:var(--fg-2)">終了</label>
+        <input id="tk-dend" type="time" class="timein" value=${doneEnd[0]} onChange=${function (e) { if (e.target.value) doneEnd[1](e.target.value); }} />
+      </div>
+      <button class="btn sub" onClick=${completeHere}>この時刻で完了にする</button>
+    </div>`}
     <div class="btns"><button class="btn sub" onClick=${props.onClose}>キャンセル</button>
       <button class="btn" style=${canSave ? '' : 'opacity:.5'} onClick=${save}>${editing ? '保存' : kind === 'chore' ? (picked[0].length ? picked[0].length + '件を追加' : '追加') : '追加'}</button></div>
     ${editing && editing.kind !== 'chore' && html`<button class="btn sub" onClick=${moveToInbox}>日付なし（いつかやる）に移す</button>`}

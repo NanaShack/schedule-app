@@ -1,6 +1,7 @@
 import { DOW, ymd, parse, addDays, todayStr, toMin, hm, jpDate, uid } from '../lib/date.js';
 import { catMap, colorOf, catName } from '../lib/cats.js';
 import { getDay, taskStats } from '../lib/plan.js';
+import { checkTask, uncheckTask } from '../lib/tasks.js';
 import { clockOf, avg } from '../lib/sleep.js';
 import { I, ART, Seg, Gear, DateNav, Ring } from '../ui/common.js';
 import { Shopping } from './shopping.js';
@@ -37,10 +38,7 @@ export function Todo(props) {
   }
   function toggle(t) {
     var on = !t.done;
-    props.store.setDay(date, function (d) {
-      d.tasks.forEach(function (x) { if (x.id === t.id) { x.done = on; x.doneAt = on ? Date.now() : null; } });
-      return d;
-    });
+    props.store.setDay(date, function (d) { return on ? checkTask(d, t.id, Date.now()) : uncheckTask(d, t.id); });
   }
   function postpone(t) {
     var next = addDays(date, 1);
@@ -77,7 +75,7 @@ export function Todo(props) {
       <div class="stack">${openInbox.length ? openInbox.map(inboxRow) : html`<div class="card"><div class="empty"><span>日付を決めずに「どこかでやる」ことを入れておけます。</span></div></div>`}</div>
       ${doneInbox.length > 0 && html`<button style="border:none;background:none;padding:4px 0;text-align:left;font-size:12px;color:var(--accent);font-weight:700" onClick=${function () { showDone[1](!showDone[0]); }}>${showDone[0] ? '完了したものを隠す' : '完了したもの（' + doneInbox.length + '件）を表示'}</button>
         ${showDone[0] && html`<div class="stack">${doneInbox.map(inboxRow)}</div>`}`}
-      <p class="muted" style="font-size:11px;margin:0">チェックすると完了の印がつきます（時間割の実績には入りません）。「いつかやる」は、どの日付を開いても同じリストが出ます。</p>`;
+      <p class="muted" style="font-size:11px;margin:0">チェックした時刻までの所要時間ぶんが実績に入ります。「いつかやる」は、どの日付を開いても同じリストが出ます。</p>`;
   } else {
     var week = [];
     for (var i = 6; i >= 0; i--) { var dd = addDays(date, -i), x = taskStats(getDay(s.days, dd)); week.push({ date: dd, pct: x.total ? Math.round(x.done / x.total * 100) : null }); }

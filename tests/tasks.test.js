@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyDay } from '../js/lib/settings.js';
+import { taskMinutes, checkTask, uncheckTask, completeTaskAt } from '../js/lib/tasks.js';
+
+function dayWith(tasks) { var d = emptyDay('2026-11-30'); d.tasks = tasks; return d; }
+var chore = { id: 'c1', kind: 'chore', title: '洗濯', cat: 'house', min: 30, start: null, end: null, done: false, doneAt: null };
+var todoNoTime = { id: 't1', kind: 'todo', title: '電話', cat: 'other', start: null, end: null, done: false, doneAt: null };
+function at(h, m) { return new Date(2026, 10, 30, h, m).getTime(); }
+
+test('taskMinutes', function () {
+  assert.equal(taskMinutes(chore), 30);
+  assert.equal(taskMinutes({ kind: 'chore' }), 30);
+  assert.equal(taskMinutes({ kind: 'todo', start: '10:00', end: '10:45' }), 45);
+  assert.equal(taskMinutes(todoNoTime), null);
+});
+test('checkTask adds an actual ending at check time, once', function () {
+  var d0 = dayWith([chore]);
+  var d1 = checkTask(d0, 'c1', at(20, 46));
+  assert.equal(d1.tasks[0].done, true);
+  assert.equal(d1.tasks[0].doneAt, at(20, 46));
+  assert.equal(d1.actuals.length, 1);
+  assert.equal(d1.actuals[0].link, 't:c1');
+  assert.equal(d1.actuals[0].start, '20:16');
+  assert.equal(d1.actuals[0].end, '20:46');
+  assert.equal(d0.actuals.length, 0); // input not mutated
+  assert.equal(d0.tasks[0].done, false);
+  assert.equal(checkTask(d1, 'c1', at(21, 0)).actuals.length, 1);
+  var d2 = uncheckTask(d1, 'c1');
+  assert.equal(d2.actuals.length, 0);
+  assert.equal(d2.tasks[0].done, false);
+  assert.equal(d2.tasks[0].doneAt, null);
+});
+test('checkTask clamps start at 00:00', function () {
+  var d = checkTask(dayWith([chore]), 'c1', at(0, 10));
+  assert.equal(d.actuals[0].start, '00:00');
+  assert.equal(d.actuals[0].end, '00:10');
+});
+test('checkTask on untimed todo leaves no actual', function () {
+  var d = checkTask(dayWith([todoNoTime]), 't1', at(12, 0));
+  assert.equal(d.actuals.length, 0);
+  assert.equal(d.tasks[0].done, true);
+});
+test('completeTaskAt', function () {
+  var d = completeTaskAt(dayWith([chore]), 'c1', { end: '22:00' }, at(22, 5));
+  assert.equal(d.actuals[0].start, '21:30');
+  assert.equal(d.actuals[0].end, '22:00');
+  assert.equal(d.tasks[0].done, true);
+  var e = completeTaskAt(dayWith([chore]), 'c1', { start: '19:00', end: '19:40' }, at(22, 5));
+  assert.equal(e.actuals[0].start, '19:00');
+  assert.equal(e.actuals[0].end, '19:40');
+});
