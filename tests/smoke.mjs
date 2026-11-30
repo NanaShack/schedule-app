@@ -147,6 +147,37 @@ try {
     await p2.waitForFunction(() => document.body.textContent.includes('12月1日'));
     await ctx2.close();
   }
+  // 22時以降の記録忘れのお知らせ(別コンテキスト)
+  {
+    const ctxL = await browser.newContext();
+    const pl = await ctxL.newPage();
+    await pl.clock.install({ time: new Date(2026, 10, 30, 21, 58, 0) });
+    pl.on('pageerror', e => errors.push('pageerrorL: ' + e.message));
+    await pl.route('**/gstatic.com/**', r => r.abort());
+    await pl.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pl.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pl.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await pl.goto(url);
+    await pl.waitForSelector('nav.nav button');
+    if (await pl.$('.latebar')) fail('latebar shown before 22:00');
+    await pl.clock.runFor(3 * 60 * 1000); // 22:01 になると1分以内に出る
+    await pl.waitForSelector('.latebar');
+    const items = async () => pl.$$eval('.latebar button', bs => bs.map(b => b.textContent.trim()));
+    if (JSON.stringify(await items()) !== JSON.stringify(['起床', '体重', '歩数'])) fail('latebar items ' + JSON.stringify(await items()));
+    await pl.click('nav.nav button:has-text("ToDo")');
+    await pl.waitForSelector('.latebar'); // どのタブでも出る
+    await pl.click('.latebar button:text-is("歩数")');
+    await pl.fill('#num-in', '5000');
+    await pl.click('button.btn:has-text("保存")');
+    await pl.waitForFunction(() => ![...document.querySelectorAll('.latebar button')].some(b => b.textContent.trim() === '歩数'));
+    await pl.click('.latebar button:text-is("体重")');
+    await pl.fill('#num-in', '60.8');
+    await pl.click('button.btn:has-text("保存")');
+    await pl.waitForFunction(() => { const b = [...document.querySelectorAll('.latebar button')].map(x => x.textContent.trim()); return b.length === 1 && b[0] === '起床'; });
+    await pl.click('.latebar button:text-is("起床")'); // 睡眠の記録が開く
+    await pl.waitForSelector('.sheet, [role=dialog]');
+    await ctxL.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();

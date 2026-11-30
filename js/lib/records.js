@@ -27,3 +27,14 @@ export function autoTodos(settings, o) {
   if (at.bed) out.push({ id: 'auto:bed', title: '就寝を記録する', done: hasBed(o.day, o.nextDay), auto: true });
   return out;
 }
+
+/* 22時を過ぎても残っている記録(起床・体重・歩数)。毎日のToDoで出す設定のものだけ。就寝はこの時刻ではまだなので対象外 */
+export var LATE_FROM = 22 * 60;
+export function lateReminder(settings, o) {
+  var at = (settings && settings.autoTodos) || {}, out = [];
+  if (o.now < LATE_FROM) return out;
+  if (at.wake && !hasWake(o.day)) out.push('起床');
+  if (at.weight && !hasWeight(o.day)) out.push('体重');
+  if (at.steps && !hasSteps(o.day)) out.push('歩数');
+  return out;
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { missingRecords, autoTodos, weightValue } from '../js/lib/records.js';
+import { missingRecords, autoTodos, weightValue, lateReminder } from '../js/lib/records.js';
 
 test('missingRecords lists unrecorded weight and steps', function () {
   assert.deepEqual(missingRecords({ day: { steps: null, weight: null } }), ['体重', '歩数']);
@@ -51,4 +51,15 @@ test('autoTodos order: 起床 → 体重 → 歩数 → 就寝', function () {
   var all = { autoTodos: { weight: true, steps: true, wake: true, bed: true } };
   var r = autoTodos(all, { day: {} });
   assert.deepEqual(r.map(function (x) { return x.id; }), ['auto:wake', 'auto:weight', 'auto:steps', 'auto:bed']);
+});
+
+test('lateReminder: from 22:00, lists unrecorded 起床・体重・歩数 that are turned on', function () {
+  var on = { autoTodos: { weight: true, steps: true, wake: true, bed: true } };
+  assert.deepEqual(lateReminder(on, { day: {}, now: 21 * 60 + 59 }), []);
+  assert.deepEqual(lateReminder(on, { day: {}, now: 22 * 60 }), ['起床', '体重', '歩数']);
+  assert.deepEqual(lateReminder(on, { day: { weight: 60.1, steps: 0, sleeps: [{ id: 'a', bed: 1, wake: 2 }] }, now: 23 * 60 }), []);
+  assert.deepEqual(lateReminder(on, { day: { weight: 60.1 }, now: 23 * 60 + 30 }), ['起床', '歩数']);
+  // 毎日のToDoで出さない設定にしたものは知らせない(就寝は対象外)
+  assert.deepEqual(lateReminder({ autoTodos: { weight: false, steps: true, wake: false, bed: true } }, { day: {}, now: 22 * 60 }), ['歩数']);
+  assert.deepEqual(lateReminder(null, { day: {}, now: 22 * 60 }), []);
 });

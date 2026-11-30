@@ -183,3 +183,7 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.6; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--fg); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* 22時以降の記録忘れのお知らせ(どの画面でも上に細長く) */
+.latebar { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; background: #B3261E; color: #FFFFFF; font-size: 12px; font-weight: 700; padding: calc(6px + env(safe-area-inset-top, 0px)) 16px 6px; }
+.latebar button { border: none; background: rgba(255,255,255,.18); color: #FFFFFF; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }

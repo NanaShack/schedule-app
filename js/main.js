@@ -1,4 +1,6 @@
-import { todayStr } from './lib/date.js';
+import { todayStr, nowMin } from './lib/date.js';
+import { getDay } from './lib/plan.js';
+import { lateReminder } from './lib/records.js';
 import { useStore } from './store.js';
 import { I, ART } from './ui/common.js';
 import { Home } from './views/home.js';
@@ -106,8 +108,18 @@ function App() {
     else if (sh.type === 'commute') sheetEl = html`<${CommuteSheet} settings=${s.settings} days=${s.days} date=${sh.date} store=${store} toast=${toast} onClose=${close} />`;
   }
 
+  /* 22時を過ぎても記録が残っているとき、どの画面でも上に細長く出す(アプリを開いているあいだだけ) */
+  var ready = s.mode === 'db' || s.mode === 'local';
+  var late = ready ? lateReminder(s.settings, { day: getDay(s.days, todayStr()), now: nowMin() }) : [];
+  function openLate(m) { if (m === '体重') common.openRecord('weight'); else if (m === '歩数') common.openRecord('steps'); else common.openSleep(todayStr()); }
+  var lateBar = late.length > 0 && html`<div class="latebar" role="alert">
+    <span>まだ記録していません:</span>
+    ${late.map(function (m, i) { return html`${i > 0 && html`<span aria-hidden="true">・</span>`}<button onClick=${function () { openLate(m); }}>${m}</button>`; })}
+  </div>`;
+
   var tabs = [['home', 'ホーム', I.home], ['monthly', 'マンスリー', I.cal], ['time', '時間割', I.clock], ['todo', 'ToDo', I.list], ['thinking', '考えごと', I.chat], ['health', 'ヘルス', I.heart]];
   return html`<div>
+    ${lateBar}
     ${tab !== 'home' && !view && (banner || errBanner) && html`<div style="max-width:520px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))">${banner || errBanner}</div>`}
     ${page}
     ${s.mode !== 'signin' && s.mode !== 'unconfigured' && html`<nav class="nav" aria-label="メイン"><div class="nav-inner">${tabs.map(function (t) {
