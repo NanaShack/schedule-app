@@ -82,6 +82,8 @@ export function Settings(props) {
     <div class="card">
       <div class="between"><span style="font-size:13px">体重をはかる を毎日のToDoに出す</span><${Switch} label="体重をはかる を毎日のToDoに出す" on=${settings.autoTodos.weight} onChange=${function (x) { upd(function (st) { st.autoTodos.weight = x; return st; }); }} /></div>
       <div class="between"><span style="font-size:13px">歩数を入れる を毎日のToDoに出す</span><${Switch} label="歩数を入れる を毎日のToDoに出す" on=${settings.autoTodos.steps} onChange=${function (x) { upd(function (st) { st.autoTodos.steps = x; return st; }); }} /></div>
+      <div class="between"><span style="font-size:13px">起床を記録する を毎日のToDoに出す</span><${Switch} label="起床を記録する を毎日のToDoに出す" on=${settings.autoTodos.wake} onChange=${function (x) { upd(function (st) { st.autoTodos.wake = x; return st; }); }} /></div>
+      <div class="between"><span style="font-size:13px">就寝を記録する を毎日のToDoに出す</span><${Switch} label="就寝を記録する を毎日のToDoに出す" on=${settings.autoTodos.bed} onChange=${function (x) { upd(function (st) { st.autoTodos.bed = x; return st; }); }} /></div>
       <span class="muted" style="font-size:12px;line-height:1.6">記録すると自動でチェックがつきます。体重は okikae に記録があるときだけ判定します。</span>
     </div>
 

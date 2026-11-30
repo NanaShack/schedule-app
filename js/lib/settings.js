@@ -30,7 +30,7 @@ export var DEFAULT_SETTINGS = {
     { name: 'hondana', url: 'https://nanashack.github.io/hondana/' },
     { name: 'study-notes', url: 'https://nanashack.github.io/study-notes/' }
   ],
-  autoTodos: { weight: true, steps: true },
+  autoTodos: { weight: true, steps: true, wake: true, bed: true },
   suggestLast: {},
   bookIncludeDone: false,
   wishes: [

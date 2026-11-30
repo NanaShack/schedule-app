@@ -98,7 +98,11 @@ export function Switch(props) {
   return html`<button class="switch" role="switch" aria-checked=${String(!!props.on)} aria-label=${props.label} onClick=${function () { props.onChange(!props.on); }}></button>`;
 }
 /* 保存しない仮のToDo(体重・歩数)。チェック欄は見た目だけで、記録すると自動でつく */
-export function openAuto(a, onDiet) { if (a.id === 'auto:weight') location.href = 'okikae/'; else onDiet(); }
+export function openAuto(a, onDiet, onSleep) {
+  if (a.id === 'auto:weight') location.href = 'okikae/';
+  else if ((a.id === 'auto:wake' || a.id === 'auto:bed') && onSleep) onSleep();
+  else onDiet();
+}
 export function AutoRow(props) {
   var a = props.a;
   return html`<div class=${'item' + (a.done ? ' done' : '')} style="--c:var(--accent)">

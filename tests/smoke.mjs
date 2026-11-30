@@ -105,6 +105,14 @@ try {
     await p2.waitForSelector('text=通勤(帰り・徒歩)');
     await p2.click('.seg[aria-label="今日の通勤"] button:has-text("車")');
     await p2.waitForSelector('text=通勤(帰り・車)');
+    // 起床・就寝の記録が毎日のToDoに出て、「寝る」を押すと就寝にチェックがつく
+    {
+      const autoDone = (title) => p2.$eval('.item:has-text("' + title + '")', el => el.classList.contains('done')).catch(() => null);
+      if (await autoDone('起床を記録する') !== false) fail('起床を記録する should be shown and unchecked');
+      if (await autoDone('就寝を記録する') !== false) fail('就寝を記録する should be shown and unchecked');
+      await p2.click('button.card:has-text("寝る")');
+      await p2.waitForFunction(() => { const el = [...document.querySelectorAll('.item')].find(x => x.textContent.includes('就寝を記録する')); return el && el.classList.contains('done'); });
+    }
     await p2.clock.runFor(120000);
     await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await p2.waitForFunction(() => document.body.textContent.includes('12月1日'));

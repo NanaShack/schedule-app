@@ -1,5 +1,9 @@
-/* 体重・歩数の「今日まだ」判定と、保存しない仮のToDo */
+/* 体重・歩数の「今日まだ」判定と、保存しない仮のToDo(起床・体重・歩数・就寝) */
 function hasSteps(day) { return !!day && typeof day.steps === 'number'; }
+// 起床:その日の睡眠に起きた時刻がある(以前の形式は day.wake)
+function hasWake(day) { return !!day && ((day.sleeps || []).some(function (g) { return g && g.wake; }) || !!day.wake); }
+// 就寝:寝るを押すと18時以降は翌日の睡眠として保存されるので、翌日の睡眠に寝た時刻があるか(以前の形式は day.bed)
+function hasBed(day, nextDay) { return (!!nextDay && (nextDay.sleeps || []).some(function (g) { return g && g.bed; })) || (!!day && !!day.bed); }
 function hasWeight(okikae) { return !!okikae && typeof okikae.weight === 'number' && isFinite(okikae.weight); }
 
 export function missingRecords(o) {
@@ -11,8 +15,10 @@ export function missingRecords(o) {
 
 export function autoTodos(settings, o) {
   var at = (settings && settings.autoTodos) || {}, out = [];
+  if (at.wake) out.push({ id: 'auto:wake', title: '起床を記録する', done: hasWake(o.day), auto: true });
   if (at.weight && o.okikae) out.push({ id: 'auto:weight', title: '体重をはかる', done: hasWeight(o.okikae), auto: true });
   if (at.steps) out.push({ id: 'auto:steps', title: '歩数を入れる', done: hasSteps(o.day), auto: true });
+  if (at.bed) out.push({ id: 'auto:bed', title: '就寝を記録する', done: hasBed(o.day, o.nextDay), auto: true });
   return out;
 }
 

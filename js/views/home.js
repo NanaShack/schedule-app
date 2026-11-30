@@ -94,7 +94,7 @@ export function Home(props) {
     .sort(function (a, b) { return a.at - b.at || a.tie - b.tie; });
   var ok = okikaeFor(s.okikae, t);
   var missing = missingRecords({ day: day, okikae: ok });
-  var autos = autoTodos(settings, { day: day, okikae: ok });
+  var autos = autoTodos(settings, { day: day, nextDay: s.days[addDays(t, 1)], okikae: ok });
   var links = safeLinks(settings);
   return html`<div class="app">
     <div class="top">
@@ -127,7 +127,7 @@ export function Home(props) {
     </div>
     <div class="card">
       <div class="between"><span class="h2">やること</span><button class="btn small ghost" style="padding:4px 12px" onClick=${props.onTodo}>ToDo ›</button></div>
-      ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props.onDiet); }} />`; })}
+      ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props.onDiet, props.onSleep); }} />`; })}
       ${todos.length ? todos.map(function (x) {
         var color = colorOf(cm, x.cat);
         return html`<div class="item" style=${'--c:' + color}>

@@ -24,7 +24,7 @@ test('古い設定に通勤・生活カテゴリ等を補う', function () {
   assert.equal(r.commute.default, 'car');
   assert.deepEqual(r.routines, { weekday: [], holiday: [] });
   assert.deepEqual(r.links.map(function (l) { return l.name; }), ['boki3', 'hondana', 'study-notes']);
-  assert.deepEqual(r.autoTodos, { weight: true, steps: true });
+  assert.deepEqual(r.autoTodos, { weight: true, steps: true, wake: true, bed: true });
   assert.deepEqual(r.suggestLast, {});
   assert.equal(r.bookIncludeDone, false);
   assert.equal(r.work.start, '10:00');
@@ -55,4 +55,9 @@ test('一部だけ保存された入れ子は既定値で補う', function () {
   assert.equal(r.commute.default, 'train');
   assert.equal(r.routines.weekday.length, 1);
   assert.deepEqual(r.routines.holiday, []);
+});
+
+test('fillSettings adds wake/bed auto todos (on) without touching saved weight/steps', function () {
+  var r = fillSettings({ autoTodos: { weight: false, steps: true } });
+  assert.deepEqual(r.autoTodos, { weight: false, steps: true, wake: true, bed: true });
 });
