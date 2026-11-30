@@ -3,6 +3,7 @@ import { getDay } from '../lib/plan.js';
 import { avg } from '../lib/sleep.js';
 import { Sheet, Seg, Gear } from '../ui/common.js';
 import { SleepLog } from './sleeplog.js';
+import { weightValue } from '../lib/records.js';
 const { html, useState } = window.htmPreact;
 
 /* ---------- ヘルス（睡眠・歩数） ---------- */
@@ -153,6 +154,14 @@ export function Diet(props) {
         ${stepsPrevDiff != null && html`<span style="font-size:12px;font-weight:500" class=${stepsPrevDiff >= 0 ? 't-good' : 't-bad'}>前日より ${fmtDiff(stepsPrevDiff, 'steps')}</span>`}
         <span class="muted" style="font-size:11px">iPhoneのヘルスケアの歩数を入力</span>
       </button>
+      ${(function () {
+        var w = weightValue(day), pw = weightValue(prev), wd = w != null && pw != null ? Math.round((w - pw) * 10) / 10 : null;
+        return html`<button class="card" style="border:none;text-align:left;gap:4px" onClick=${function () { sheet[1]({ type: 'weight' }); }}>
+          <span class="between label">体重<span style="color:var(--accent);font-weight:700">${w != null ? '編集' : '入力'}</span></span>
+          <span class="big">${w != null ? html`${w.toFixed(1)}<small>kg</small>` : '--'}</span>
+          ${wd != null && html`<span style="font-size:12px;font-weight:500" class=${wd <= 0 ? 't-good' : 't-bad'}>前日より ${wd > 0 ? '+' : wd < 0 ? '−' : '±'}${Math.abs(wd).toFixed(1)}kg</span>`}
+        </button>`;
+      })()}
 
     <div class="card" style="padding:14px 12px 12px">
       <${Seg} label="期間" value=${mode} onChange=${function (m) { modeS[1](m); anchorS[1](todayStr()); }} options=${[['week', '週'], ['month', '月'], ['year', '年']]} />
@@ -171,6 +180,8 @@ export function Diet(props) {
 
     ${sheet[0] && sheet[0].type === 'steps' && html`<${NumberSheet} title=${jpDate(date) + 'の歩数'} label="歩数" unit="歩" step="1" decimal=${false} value=${day.steps} placeholder="8000" note="iPhoneの「ヘルスケア」→「歩数」で、その日の合計を見て入力します。"
       onSave=${function (v) { saveNumber('steps', Math.round(v)); props.toast('歩数を記録しました'); }} onClear=${function () { saveNumber('steps', null); }} onClose=${function () { sheet[1](null); }} />`}
+    ${sheet[0] && sheet[0].type === 'weight' && html`<${NumberSheet} title=${jpDate(date) + 'の体重'} label="体重" unit="kg" step="0.1" decimal=${true} value=${weightValue(day)} placeholder="60.0" note="毎朝同じタイミング(起きてトイレのあと)に量ると比べやすいです。"
+      onSave=${function (v) { saveNumber('weight', v); props.toast('体重を記録しました'); }} onClear=${function () { saveNumber('weight', null); }} onClose=${function () { sheet[1](null); }} />`}
   </div>`;
 }
 

@@ -30,25 +30,34 @@ try {
   if (JSON.stringify(names) !== JSON.stringify(want)) fail('tabs ' + JSON.stringify(names));
   const d = new Date(2026, 10, 30); const today = (d.getMonth() + 1) + '月' + d.getDate() + '日';
   if (!(await page.textContent('body')).includes(today)) fail('home lacks ' + today);
-  // 今日まだ: この端末モードでは okikae を読めないので「歩数」だけ
+  // 今日まだ: 体重・歩数。押すとその場で入力でき、入れると消える(ToDo の仮の項目にもチェックがつく)
   {
     const line = await page.textContent('body');
     if (!line.includes('今日まだ')) fail('home lacks 今日まだ');
     const links = await page.$$eval('button', bs => bs.map(b => b.textContent.trim()));
     if (!links.includes('歩数')) fail('今日まだ lacks 歩数');
-    if (links.includes('体重')) fail('今日まだ shows 体重 without okikae');
+    if (!links.includes('体重')) fail('今日まだ lacks 体重');
     await page.click('nav.nav button:has-text("ToDo")');
     await page.waitForSelector('text=歩数を入れる');
-    if ((await page.textContent('body')).includes('体重をはかる')) fail('ToDo shows 体重をはかる without okikae');
+    await page.waitForSelector('text=体重をはかる');
     await page.click('nav.nav button:has-text("ホーム")');
-    // 歩数を入れると「今日まだ」が消える
     await page.click('button:text-is("歩数")');
-    await page.click('button.card:has-text("歩数")');
     await page.fill('#num-in', '4321');
     await page.click('button.btn:has-text("保存")');
-    await page.click('nav.nav button:has-text("ホーム")');
     await page.waitForTimeout(150);
-    if ((await page.textContent('body')).includes('今日まだ')) fail('今日まだ remains after steps entered');
+    if ((await page.$$eval('button', bs => bs.map(b => b.textContent.trim()))).includes('歩数')) fail('今日まだ still lists 歩数');
+    await page.click('button:text-is("体重")');
+    await page.fill('#num-in', '61.2');
+    await page.click('button.btn:has-text("保存")');
+    await page.waitForTimeout(150);
+    if ((await page.textContent('body')).includes('今日まだ')) fail('今日まだ remains after weight and steps entered');
+    const isDone = (title) => page.$eval('.item:has-text("' + title + '")', el => el.classList.contains('done')).catch(() => null);
+    if (await isDone('体重をはかる') !== true) fail('体重をはかる not checked after entry');
+    if (await isDone('歩数を入れる') !== true) fail('歩数を入れる not checked after entry');
+    // ヘルスにも体重が出る(過去の日も直せる場所)
+    await page.click('button.card:has-text("歩数")');
+    await page.waitForSelector('text=61.2');
+    await page.click('nav.nav button:has-text("ホーム")');
   }
   for (const n of want) {
     await page.click('nav.nav button:has-text("' + n + '")');

@@ -7,7 +7,7 @@ import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
 import { todayFreeSlots } from '../lib/free.js';
 import { suggestFor } from '../lib/suggest.js';
 import { bookCandidates, bookSuggestion } from '../lib/books.js';
-import { missingRecords, autoTodos, okikaeFor } from '../lib/records.js';
+import { missingRecords, autoTodos } from '../lib/records.js';
 import { koyanagiEventsFor } from '../lib/koyanagi.js';
 import { ART, safeUrl, AutoRow, openAuto, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
@@ -92,9 +92,8 @@ export function Home(props) {
   var flow = items.map(function (it) { return { at: it.start, tie: 0, el: flowRow(it) }; })
     .concat(slots.map(function (sl) { return { at: sl.start, tie: 1, el: slotRow(sl) }; }))
     .sort(function (a, b) { return a.at - b.at || a.tie - b.tie; });
-  var ok = okikaeFor(s.okikae, t);
-  var missing = missingRecords({ day: day, okikae: ok });
-  var autos = autoTodos(settings, { day: day, nextDay: s.days[addDays(t, 1)], okikae: ok });
+  var missing = missingRecords({ day: day });
+  var autos = autoTodos(settings, { day: day, nextDay: s.days[addDays(t, 1)] });
   var links = safeLinks(settings);
   return html`<div class="app">
     <div class="top">
@@ -112,7 +111,7 @@ export function Home(props) {
     </div>`}
     ${hints.length > 0 && html`<span class="muted" style="font-size:12px">${hints.join('・')}</span>`}
     ${missing.length > 0 && html`<div class="row" style="gap:6px;font-size:12px"><span class="muted">今日まだ:</span>${missing.map(function (m, i) {
-      return html`<span class="row" style="gap:6px">${i > 0 && html`<span class="muted">・</span>`}<button style="border:none;background:none;padding:0;font-size:12px;font-weight:700;color:var(--accent)" onClick=${function () { openAuto({ id: m === '体重' ? 'auto:weight' : 'auto:steps' }, props.onDiet); }}>${m}</button></span>`;
+      return html`<span class="row" style="gap:6px">${i > 0 && html`<span class="muted">・</span>`}<button style="border:none;background:none;padding:0;font-size:12px;font-weight:700;color:var(--accent)" onClick=${function () { props.openRecord(m === '体重' ? 'weight' : 'steps'); }}>${m}</button></span>`;
     })}</div>`}
     <div class="card">
       <div class="between"><span class="h2">今日の流れ</span><span class="muted" style="font-size:12px">${items.length + allDay.length}件</span></div>
@@ -127,7 +126,7 @@ export function Home(props) {
     </div>
     <div class="card">
       <div class="between"><span class="h2">やること</span><button class="btn small ghost" style="padding:4px 12px" onClick=${props.onTodo}>ToDo ›</button></div>
-      ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props.onDiet, props.onSleep); }} />`; })}
+      ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props); }} />`; })}
       ${todos.length ? todos.map(function (x) {
         var color = colorOf(cm, x.cat);
         return html`<div class="item" style=${'--c:' + color}>
