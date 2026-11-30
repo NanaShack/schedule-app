@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNote, normalizePaste, claudeRequest } from '../js/lib/outline.js';
+import { parseNote, normalizePaste, claudeRequest, dailyNotePath, appendJot } from '../js/lib/outline.js';
 
 var NOTE = '# 寒い対策\n- 寒い\n  - どう解決する?\n    - 厚着 → 限界あり\n    - 暖房器具を買う\n      - 条件:電気代安め/1部屋/安全\n      - [ ] 候補を3つ比べる';
 test('parseNote spec example', function () {
@@ -28,4 +28,19 @@ test('normalizePaste leaves emphasis and +1 alone', function () {
 });
 test('parseNote tab depth', function () {
   assert.equal(parseNote('\t\t- [ ] a').todos[0].depth, 2);
+});
+
+test('dailyNotePath: one file per day', function () {
+  assert.equal(dailyNotePath('2026-11-30'), 'notes/d-2026-11-30.md');
+});
+
+test('appendJot: creates the day note with the date as title, each line a bullet', function () {
+  assert.equal(appendJot(null, '寒い\n\n  暖房どうしよう  ', '11月30日（月）'), '# 11月30日（月）\n- 寒い\n- 暖房どうしよう');
+});
+
+test('appendJot: appends to an existing day note', function () {
+  var md = '# 11月30日（月）\n- 寒い\n';
+  assert.equal(appendJot(md, '- 散歩したい', '11月30日（月）'), '# 11月30日（月）\n- 寒い\n- 散歩したい');
+  assert.equal(appendJot(md, '   ', '11月30日（月）'), md); // 空なら変えない
+  assert.equal(appendJot(md, '[ ] 灯油を買う', '11月30日（月）'), '# 11月30日（月）\n- 寒い\n- [ ] 灯油を買う');
 });

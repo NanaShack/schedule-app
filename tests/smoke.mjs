@@ -178,6 +178,32 @@ try {
     await pl.waitForSelector('.sheet, [role=dialog]');
     await ctxL.close();
   }
+  // 考えごと: 書きなぐり → その日のノート(タイトルは日付)に箇条書きで足される(別コンテキスト)
+  {
+    const ctxJ = await browser.newContext();
+    const pj = await ctxJ.newPage();
+    await pj.clock.setFixedTime(new Date(2026, 10, 30, 12, 0, 0));
+    pj.on('pageerror', e => errors.push('pageerrorJ: ' + e.message));
+    await pj.route('**/gstatic.com/**', r => r.abort());
+    await pj.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pj.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pj.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await pj.goto(url);
+    await pj.click('nav.nav button:has-text("考えごと")');
+    await pj.fill('#nt-jot', '寒い');
+    await pj.click('button:text-is("書く")');
+    await pj.fill('#nt-jot', '散歩したい\n灯油を買う');
+    await pj.click('button:text-is("書く")');
+    if ((await pj.inputValue('#nt-jot')) !== '') fail('jot box not cleared');
+    await pj.click('button:has-text("今日のメモを見る")');
+    await pj.waitForSelector('h1:has-text("11月30日（月）")');
+    const t = await pj.textContent('body');
+    for (const w of ['寒い', '散歩したい', '灯油を買う']) if (!t.includes(w)) fail('day note lacks ' + w);
+    const cache = await pj.evaluate(() => JSON.parse(localStorage.getItem('thinking-notes.v1') || '{}'));
+    const f = cache.files && cache.files['notes/d-2026-11-30.md'];
+    if (!f || f.text !== '# 11月30日（月）\n- 寒い\n- 散歩したい\n- 灯油を買う') fail('day note text ' + JSON.stringify(f && f.text));
+    await ctxJ.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();

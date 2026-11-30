@@ -39,3 +39,13 @@ export function normalizePaste(text, fallbackTitle) {
 export function claudeRequest(md) {
   return '以下は考えごとのメモです。箇条書きの入れ子のまま、続きを考えて書き足してください。迷っている枝も消さずに残してください。次にやることは「- [ ] 」の行にしてください。返事はMarkdownの箇条書き(先頭の「# タイトル」行を含む)だけにしてください。\n\n' + md;
 }
+
+/* 書きなぐりメモ:1日1枚(notes/d-YYYY-MM-DD.md)。書いた行はそれぞれ箇条書きにして、その日のノートの下に足す */
+export function dailyNotePath(date) { return 'notes/d-' + date + '.md'; }
+export function appendJot(md, text, title) {
+  var lines = String(text || '').split('\n').map(function (l) { return l.trim().replace(/^[-*・]\s*/, ''); }).filter(Boolean);
+  if (!lines.length) return md;
+  var add = lines.map(function (l) { return '- ' + l; }).join('\n');
+  if (md == null || !String(md).trim()) return '# ' + title + '\n' + add;
+  return String(md).replace(/\s+$/, '') + '\n' + add;
+}

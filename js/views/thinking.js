@@ -1,5 +1,5 @@
-import { todayStr, uid } from '../lib/date.js';
-import { parseNote, normalizePaste, claudeRequest } from '../lib/outline.js';
+import { todayStr, uid, jpDate } from '../lib/date.js';
+import { parseNote, normalizePaste, claudeRequest, dailyNotePath, appendJot } from '../lib/outline.js';
 import * as NG from '../notes-github.js';
 import { I, ART, Sheet } from '../ui/common.js';
 const { html, useState, useEffect, useRef } = window.htmPreact;
@@ -70,6 +70,7 @@ export function Thinking(props) {
   var q = useState('');
   var sheet = useState(null); // 'paste' | 'delete'
   var pasteText = useState('');
+  var jot = useState(''); // 書きなぐり欄
   var seen = useRef(NG.conflictSeq());
   useEffect(function () {
     NG.init();
@@ -88,6 +89,13 @@ export function Thinking(props) {
   function newNote(text) {
     var id = 'n-' + uid(), path = 'notes/' + id + '.md';
     NG.putNote(path, text); cur[1](path); mode[1](text === '# 無題\n- ' ? 'edit' : 'view');
+  }
+  /* 思いついたことをその日のノート(1日1枚・タイトルは日付)の下に足す */
+  function writeJot() {
+    var tx = jot[0]; if (!tx.trim()) return;
+    var d = todayStr(), path = dailyNotePath(d);
+    NG.putNote(path, appendJot(NG.getNote(path), tx, jpDate(d)));
+    jot[1](''); props.toast('今日のメモに書きました');
   }
   function importPaste() {
     var text = pasteText[0].trim(); if (!text) return;
@@ -156,6 +164,14 @@ export function Thinking(props) {
   var notes = NG.listNotes().filter(function (n) { return !kw || n.text.toLowerCase().indexOf(kw) !== -1; });
   return html`<div class="app">
     <div class="top"><h1 style="margin:0;font-size:22px">考えごと</h1>${pill}</div>
+    <div class="card" style="gap:8px">
+      <div class="stack" style="gap:2px"><label class="h2" for="nt-jot">思いついたことを書く</label><span class="muted" style="font-size:11px">日付は自動で入ります(${jpDate(todayStr())}のメモ)</span></div>
+      <textarea id="nt-jot" class="input" rows="3" style="resize:vertical" placeholder="なんでも書きなぐってOK" value=${jot[0]} onInput=${function (e) { jot[1](e.target.value); }} onKeyDown=${function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); writeJot(); } }}></textarea>
+      <div class="row" style="gap:8px">
+        <button class="btn small" style=${'flex:1' + (jot[0].trim() ? '' : ';opacity:.5')} onClick=${writeJot}>書く</button>
+        ${NG.getNote(dailyNotePath(todayStr())) != null && html`<button class="btn small sub" style="flex:1" onClick=${function () { cur[1](dailyNotePath(todayStr())); mode[1]('view'); }}>今日のメモを見る</button>`}
+      </div>
+    </div>
     ${status === 'unconfigured' && html`<div class="card"><span style="font-size:13px;line-height:1.6">いまはこの端末だけに保存しています。PCとスマホで共有するには、設定の「考えごとノートの同期」を入れてください。</span><button class="btn small ghost" onClick=${props.onGear}>設定を開く</button></div>`}
     <div class="row" style="gap:8px"><button class="btn small" style="flex:1" onClick=${function () { newNote('# 無題\n- '); }}>＋ 新しいノート</button><button class="btn small sub" style="flex:1" onClick=${function () { sheet[1]('paste'); }}>貼り付けて取り込む</button></div>
     <label class="sr" for="nt-q">ノートを探す</label><input id="nt-q" class="input" placeholder="ノートを探す" value=${q[0]} onInput=${function (e) { q[1](e.target.value); }} />
