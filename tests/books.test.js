@@ -63,3 +63,17 @@ test('bookSuggestion wording', function () {
   assert.equal(bookSuggestion({ id: 'u' , title: 'T' }, 10).text, '『T』を読み始めませんか');
   assert.equal(bookSuggestion({ id: 'r', title: 'T', status: '読了' }, 10).text, '『T』を読み返しませんか');
 });
+
+test('null entries and books without a title are skipped', function () {
+  var r = bookCandidates([null, undefined, { id: 'n1' }, { id: 'n2', title: '' }, { id: 'ok', title: '嫌われる勇気' }], { includeDone: true });
+  assert.deepEqual(ids(r), ['ok']);
+});
+test('unknown status counts as unread in singles and series', function () {
+  var r = bookCandidates([
+    { id: 'u1', title: '夜のピクニック', status: '積読' },
+    { id: 'v1', title: '進撃の巨人 1', status: '読了' },
+    { id: 'v2', title: '進撃の巨人 2', status: '' },
+    { id: 'v3', title: '進撃の巨人 3', status: '読書中?' }
+  ], { includeDone: false });
+  assert.deepEqual(ids(r), ['u1', 'v2']);
+});

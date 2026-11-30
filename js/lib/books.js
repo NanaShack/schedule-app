@@ -23,31 +23,28 @@ function baseSeries(b) {
 
 export function seriesOf(book) { return baseSeries(book); }
 
-function statusOf(b) { return b.status || '未読'; }
+function statusOf(b) { return b.status === '読書中' || b.status === '読了' ? b.status : '未読'; }
 function youngest(list) {
   return list.reduce(function (a, b) { return seriesOf(b).vol < seriesOf(a).vol ? b : a; });
 }
 
 export function bookCandidates(books, opts) {
   var includeDone = !!(opts && opts.includeDone);
-  var out = [];
+  var slots = []; // 単巻はその本、シリーズは { g: key }(初めて出た順)
   var groups = {};
-  var order = [];
   (books || []).forEach(function (b) {
-    if (b.kind === '雑誌') return;
+    if (!b || !b.title || b.kind === '雑誌') return;
     var k = seriesOf(b).key;
-    if (!k) {
-      var st = statusOf(b);
-      if (st !== '読了' || includeDone) out.push({ i: order.length, b: b });
-      order.push(null);
-      return;
-    }
-    if (!groups[k]) { groups[k] = []; out.push({ i: order.length, g: k }); order.push(null); }
+    if (!k) { slots.push(b); return; }
+    if (!groups[k]) { groups[k] = []; slots.push({ g: k }); }
     groups[k].push(b);
   });
   var res = [];
-  out.forEach(function (e) {
-    if (e.b) { res.push(e.b); return; }
+  slots.forEach(function (e) {
+    if (!e.g) {
+      if (statusOf(e) !== '読了' || includeDone) res.push(e);
+      return;
+    }
     var g = groups[e.g];
     var reading = g.filter(function (b) { return statusOf(b) === '読書中'; });
     var unread = g.filter(function (b) { return statusOf(b) === '未読'; });
