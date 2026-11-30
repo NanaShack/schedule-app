@@ -63,6 +63,11 @@ export function Settings(props) {
       <span class="muted" style="font-size:12px;line-height:1.6">選んだ曜日の時間割に自動で入ります。休みの日は、時間割で仕事をタップすると外せます。</span>
     </div>
 
+    <span class="section-title">本の提案</span>
+    <div class="card">
+      <div class="between"><span style="font-size:13px">本の提案に読了した本も含める</span><${Switch} label="本の提案に読了した本も含める" on=${settings.bookIncludeDone} onChange=${function (x) { upd(function (st) { st.bookIncludeDone = x; return st; }); }} /></div>
+    </div>
+
     <span class="section-title">記録のToDo</span>
     <div class="card">
       <div class="between"><span style="font-size:13px">体重をはかる を毎日のToDoに出す</span><${Switch} label="体重をはかる を毎日のToDoに出す" on=${settings.autoTodos.weight} onChange=${function (x) { upd(function (st) { st.autoTodos.weight = x; return st; }); }} /></div>

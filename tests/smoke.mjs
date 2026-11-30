@@ -138,6 +138,30 @@ try {
     await p3.waitForSelector('button[aria-label="簿記を編集"]');
     await ctx3.close();
   }
+  // 本の提案(別コンテキスト、7:00 固定。local モード限定のテスト用 __TEST_BOOKS__)
+  {
+    const ctx4 = await browser.newContext();
+    const p4 = await ctx4.newPage();
+    await p4.clock.setFixedTime(new Date(2026, 10, 30, 7, 0, 0));
+    p4.on('pageerror', e => errors.push('pageerror4: ' + e.message));
+    await p4.route('**/gstatic.com/**', r => r.abort());
+    await p4.route('**/fonts.googleapis.com/**', r => r.abort());
+    await p4.route('**/fonts.gstatic.com/**', r => r.abort());
+    await p4.addInitScript(() => {
+      localStorage.setItem('schedule-book-local', '1');
+      window.__TEST_BOOKS__ = [{ id: 'BOOK-0001', title: 'テスト本', status: '未読', kind: '小説' }, { id: 'BOOK-0002', title: 'テスト雑誌', status: '未読', kind: '雑誌' }];
+    });
+    await p4.goto(url);
+    await p4.waitForSelector('text=[空き');
+    let seen = false;
+    for (let i = 0; i < 8 && !seen; i++) {
+      if ((await p4.textContent('body')).includes('『テスト本』を読み始めませんか')) { seen = true; break; }
+      await p4.click('button:text-is("ほかの") >> nth=0');
+    }
+    if (!seen) fail('book suggestion never appeared');
+    if ((await p4.textContent('body')).includes('テスト雑誌')) fail('magazine was suggested');
+    await ctx4.close();
+  }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');

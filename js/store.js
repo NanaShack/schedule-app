@@ -57,14 +57,26 @@ function watchOkikae(uid, setState) {
   };
 }
 
+/* hondana の本を読むだけ(書き込みはしない)。キャッシュだけの空スナップショットは無視する */
+function watchBooks(uid, setState) {
+  return fbDb.collection('users').doc(uid).collection('hondana').onSnapshot(function (snap) {
+    if (snap.metadata && snap.metadata.fromCache && snap.empty) return;
+    var books = snap.docs.map(function (d) { return Object.assign({}, d.data(), { id: d.id }); });
+    setState(function (s) { return Object.assign({}, s, { books: books }); });
+  }, function () {
+    setState(function (s) { return Object.assign({}, s, { books: [] }); });
+  });
+}
+
 export function useStore() {
-  var st = useState({ mode: 'loading', settings: fillSettings(null), days: {}, error: '', user: null, okikae: null });
+  var st = useState({ mode: 'loading', settings: fillSettings(null), days: {}, error: '', user: null, okikae: null, books: [] });
   var state = st[0], setState = st[1];
-  var ref = useRef({ col: null, queue: {}, unsub: null, okOff: null });
+  var ref = useRef({ col: null, queue: {}, unsub: null, okOff: null, bkOff: null });
 
   function goLocal() {
     var saved = lsGet() || {};
-    setState({ mode: 'local', settings: fillSettings(saved.settings), days: saved.days || {}, inbox: saved.inbox || [], shopping: fillShopping(saved.shopping), error: '', user: null, okikae: null });
+    setState({ mode: 'local', settings: fillSettings(saved.settings), days: saved.days || {}, inbox: saved.inbox || [], shopping: fillShopping(saved.shopping), error: '', user: null, okikae: null,
+      books: Array.isArray(window.__TEST_BOOKS__) ? window.__TEST_BOOKS__ : [] /* テスト用(この端末モード限定) */ });
   }
   useEffect(function () {
     if (wantLocal() || !FB_READY) {
@@ -74,11 +86,13 @@ export function useStore() {
     var offAuth = fbAuth.onAuthStateChanged(function (user) {
       if (ref.current.unsub) { ref.current.unsub(); ref.current.unsub = null; }
       if (ref.current.okOff) { ref.current.okOff(); ref.current.okOff = null; }
-      if (!user) { ref.current.col = null; setState({ mode: 'signin', settings: fillSettings(null), days: {}, error: '', user: null, okikae: null }); return; }
+      if (ref.current.bkOff) { ref.current.bkOff(); ref.current.bkOff = null; }
+      if (!user) { ref.current.col = null; setState({ mode: 'signin', settings: fillSettings(null), days: {}, error: '', user: null, okikae: null, books: [] }); return; }
       setState(function (s) { return Object.assign({}, s, { mode: 'loading', user: { name: user.displayName || '', email: user.email || '' } }); });
       var col = fbDb.collection('users').doc(user.uid).collection('data');
       ref.current.col = col;
       ref.current.okOff = watchOkikae(user.uid, setState);
+      ref.current.bkOff = watchBooks(user.uid, setState);
       ref.current.unsub = col.onSnapshot(function (snap) {
         var days = {}, settings = null, inbox = [], shopping = null;
         snap.docs.forEach(function (d) {
@@ -93,7 +107,7 @@ export function useStore() {
         setState(function (s) { return Object.assign({}, s, { mode: s.mode === 'loading' ? 'signin' : s.mode, error: 'データを読み込めませんでした（' + ((err && err.code) || 'エラー') + '）。Firebaseのルール設定を確認してください。' }); });
       });
     });
-    return function () { offAuth(); if (ref.current.unsub) ref.current.unsub(); if (ref.current.okOff) { ref.current.okOff(); ref.current.okOff = null; } };
+    return function () { offAuth(); if (ref.current.unsub) ref.current.unsub(); if (ref.current.okOff) { ref.current.okOff(); ref.current.okOff = null; } if (ref.current.bkOff) { ref.current.bkOff(); ref.current.bkOff = null; } };
   }, []);
 
   function persistLocal(next) { lsSet({ settings: next.settings, days: next.days, inbox: next.inbox || [], shopping: fillShopping(next.shopping) }); }

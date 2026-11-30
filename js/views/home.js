@@ -6,6 +6,7 @@ import { checkTask, uncheckTask } from '../lib/tasks.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
 import { todayFreeSlots } from '../lib/free.js';
 import { suggestFor } from '../lib/suggest.js';
+import { bookCandidates, bookSuggestion } from '../lib/books.js';
 import { missingRecords, autoTodos, okikaeFor } from '../lib/records.js';
 import { ART, AutoRow, openAuto, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
@@ -74,9 +75,10 @@ export function Home(props) {
     props.store.setSettings(function (st) { st.suggestLast = Object.assign({}, st.suggestLast); st.suggestLast[sg.key] = t; return st; });
     props.toast('予定に入れました');
   }
+  var bookSgs = bookCandidates(s.books || [], { includeDone: settings.bookIncludeDone }).map(function (b) { return bookSuggestion(b, 30); });
   function slotRow(slot) {
     var sid = slot.origStart != null ? slot.origStart : slot.start; // 現在時刻で切られても変わらない識別子
-    var sgs = suggestFor({ slot: slot, wishes: wishes, books: [], last: settings.suggestLast || {}, turn: turns[sid] || 0, seed: t + ':' + sid });
+    var sgs = suggestFor({ slot: slot, wishes: wishes, books: bookSgs, last: settings.suggestLast || {}, turn: turns[sid] || 0, seed: t + ':' + sid });
     return html`<div class="stack" style="gap:6px;padding:8px 0;border-top:1px dashed var(--line-2)">
       <div class="between"><span class="row" style="gap:8px"><span class="time">${fmtMin(slot.start)}</span><b style="font-size:13px">[空き ${slot.end - slot.start}分]</b></span>
         ${sgs.length > 0 && html`<button class="btn small ghost" style="padding:4px 12px" onClick=${function () { var n = Object.assign({}, turns); n[sid] = (turns[sid] || 0) + 1; turnS[1](n); }}>ほかの</button>`}</div>
