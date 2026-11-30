@@ -45,14 +45,12 @@ export function editKey(text, a, b, e) {
 function Editor(props) {
   var ref = useRef(null), tm = useRef(null);
   var f0 = NG.getFile(props.path);
-  var base = useRef(f0 ? f0.sha : null), last = useRef(props.value);
-  function save(v) {
-    var f = NG.getFile(props.path);
-    // 同期でこの端末の保存内容がそのまま push されただけなら、土台の sha を進める。他の端末の編集を取り込んだ場合は進めない(競合コピーになる)
-    if (f && f.sha !== base.current && f.text === last.current) base.current = f.sha;
-    NG.putNote(props.path, v, base.current); last.current = v;
-  }
   var t = useState(props.value);
+  var ed = useRef({ base: f0 ? f0.sha : null, last: props.value }), dead = useRef(false);
+  function save(v) {
+    if (dead.current) return;
+    if (NG.editorSave(props.path, v, ed.current)) { dead.current = true; clearTimeout(tm.current); props.onDiverged(); }
+  }
   useEffect(function () { return function () { clearTimeout(tm.current); }; }, []);
   function change(v) { t[1](v); clearTimeout(tm.current); tm.current = setTimeout(function () { save(v); }, 400); }
   function onKey(e) {
@@ -121,7 +119,7 @@ export function Thinking(props) {
       p.then(function () { props.toast('Claude用の文面をコピーしました'); }, function () { props.toast('コピーできませんでした'); });
     };
     var body;
-    if (mode[0] === 'edit') body = html`<${Editor} key=${path} path=${path} value=${text} />`;
+    if (mode[0] === 'edit') body = html`<${Editor} key=${path} path=${path} value=${text} onDiverged=${function () { mode[1]('view'); props.toast('他の端末の編集を取り込みました。直前の内容は競合コピーに残っています'); NG.sync(); }} />`;
     else {
       var todoAt = {}; note.todos.forEach(function (t) { todoAt[t.line] = t; });
       body = html`<div class="card" style="gap:6px">${lines.map(function (ln, i) {

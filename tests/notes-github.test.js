@@ -87,3 +87,23 @@ test('PATCH 422 is retried once', async () => {
   assert.equal(res.ok, false);
   assert.equal(g.patches, 2);
 });
+
+test('editor save after a remote pull is flagged once; later saves make no extra conflict copy', async () => {
+  reset(); const g = fakeGithub();
+  NG.putNote(P, '# あ\n- 1');
+  await NG.sync();
+  const ed = { base: NG.getFile(P).sha, last: '# あ\n- 1' };
+  g.serverEdit(P, '# あ\n- 1\n- remote');
+  await NG.sync();
+  assert.equal(NG.editorSave(P, '# あ\n- 1\n- mine', ed), true); // 取り込み後の最初の保存は diverged
+  const res = await NG.sync();
+  assert.equal(res.conflicts.length, 1);
+  // 画面は閉じて開き直す: 新しい ed でキャッシュの最新から始める
+  const ed2 = { base: NG.getFile(P).sha, last: NG.getFile(P).text };
+  assert.equal(NG.editorSave(P, NG.getFile(P).text + '\n- more', ed2), false);
+  assert.equal(NG.editorSave(P, NG.getFile(P).text + '!', ed2), false);
+  const res2 = await NG.sync();
+  assert.equal(res2.ok, true);
+  assert.equal(res2.conflicts.length, 0);
+  assert.equal(NG.listNotes().filter((n) => n.path !== P).length, 1);
+});

@@ -74,6 +74,18 @@ export function putNote(path, text, baseSha) {
   c.files[path] = { text: text, sha: sha, dirty: true, deleted: false, at: Date.now(), v: ((f && f.v) || 0) + 1 };
   saveCache(c); notify(); scheduleSync();
 }
+/* 編集画面の保存。ed = { base, last }(開いたときの sha と、最後に保存した本文)。
+ * 他の端末の編集を取り込んでいたら(sha が進み、本文も自分の保存と違う)、古い base のまま保存して diverged:true を返す。
+ * 呼び出し側は同期して競合コピーを作らせ、編集画面を閉じる(base を進めて上書きすることはしない) */
+export function editorSave(path, text, ed) {
+  var f = getFile(path), diverged = false;
+  if (f && f.sha !== ed.base) {
+    if (f.text === ed.last) ed.base = f.sha; // 自分の保存が push されただけ
+    else diverged = true;
+  }
+  putNote(path, text, ed.base); ed.last = text;
+  return diverged;
+}
 export function deleteNote(path) {
   var c = loadCache(), f = c.files[path]; if (!f) return;
   if (!f.sha) delete c.files[path]; else { f.deleted = true; f.dirty = false; f.v = (f.v || 0) + 1; }
