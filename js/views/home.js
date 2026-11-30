@@ -8,6 +8,7 @@ import { todayFreeSlots } from '../lib/free.js';
 import { suggestFor } from '../lib/suggest.js';
 import { bookCandidates, bookSuggestion } from '../lib/books.js';
 import { missingRecords, autoTodos, okikaeFor } from '../lib/records.js';
+import { koyanagiEventsFor } from '../lib/koyanagi.js';
 import { ART, AutoRow, openAuto, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
 
@@ -26,8 +27,9 @@ export function Home(props) {
   var greet = hour < 5 ? 'こんばんは' : hour < 11 ? 'おはようございます' : hour < 18 ? 'こんにちは' : 'こんばんは';
   var works = workApplies(settings, day);
   var mode = commuteMode(settings, day);
-  var allDay = day.events.filter(function (e) { return e.allDay; });
-  var items = planItems(settings, day);
+  var showDay = Object.assign({}, day, { events: day.events.concat(koyanagiEventsFor(t, s.koyanagi)) }); /* 表示だけ。保存には使わない */
+  var allDay = showDay.events.filter(function (e) { return e.allDay; });
+  var items = planItems(settings, showDay);
   var todos = day.tasks.filter(function (x) { return !x.start && !x.done; });
   var shopLeft = fillShopping(s.shopping).items.filter(function (x) { return !x.done; }).length;
   var yd = s.days[addDays(t, -1)], ySteps = yd && typeof yd.steps === 'number' ? yd.steps : null;
@@ -45,7 +47,7 @@ export function Home(props) {
   }
   function setCommute(m) { props.store.setDay(t, function (d) { d.commute = m; return d; }); }
   function openItem(it) {
-    if (it.src === 'event') { var ev = day.events.filter(function (x) { return x.id === it.id; })[0]; if (ev) props.onEditEvent(t, ev); }
+    if (it.src === 'event') { var ev = showDay.events.filter(function (x) { return x.id === it.id; })[0]; if (ev) props.onEditEvent(t, ev); }
     else if (it.src === 'task') { var tk = day.tasks.filter(function (x) { return x.id === it.id; })[0]; if (tk) props.openTask(t, tk); }
     else if (it.src === 'routine') props.openRoutine(t, it);
     else if (it.src === 'commute') props.openCommute(t);
@@ -57,8 +59,8 @@ export function Home(props) {
   }
   function flowRow(it) {
     var band = isBand(cm, it.cat), color = colorOf(cm, it.cat);
-    var evObj = it.src === 'event' ? day.events.filter(function (x) { return x.id === it.id; })[0] : null;
-    return html`<button class="evrow" style=${'--c:' + color + (band ? ';opacity:.55' : '')} onClick=${function () { openItem(it); }}>
+    var evObj = it.src === 'event' ? showDay.events.filter(function (x) { return x.id === it.id; })[0] : null;
+    return html`<button class="evrow" style=${'--c:' + color + (it.maybe ? ';opacity:.5' : band ? ';opacity:.55' : '')} onClick=${function () { openItem(it); }}>
       <span class="time">${fmtMin(it.start)}</span>
       <span class="body"><b>${it.title}</b><span>${fmtMin(it.start)}〜${fmtMin(it.end)}・${catName(cm, it.cat)}${it.done ? '・完了' : ''}</span>${evObj && html`<${TagPills} settings=${settings} ev=${evObj} />`}</span>
     </button>`;
@@ -115,7 +117,7 @@ export function Home(props) {
     <div class="card">
       <div class="between"><span class="h2">今日の流れ</span><span class="muted" style="font-size:12px">${items.length + allDay.length}件</span></div>
       ${allDay.map(function (e) {
-        return html`<button class="evrow" style=${'--c:' + colorOf(cm, e.cat)} onClick=${function () { props.onEditEvent(t, e); }}>
+        return html`<button class="evrow" style=${'--c:' + colorOf(cm, e.cat) + (e.maybe ? ';opacity:.5' : '')} onClick=${function () { props.onEditEvent(t, e); }}>
           <span class="time">終日</span>
           <span class="body"><b>${e.title}</b><span>${catName(cm, e.cat)}</span><${TagPills} settings=${settings} ev=${e} /></span>
         </button>`;

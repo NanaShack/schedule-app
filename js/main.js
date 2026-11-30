@@ -13,6 +13,7 @@ import { CommuteSheet } from './sheets/CommuteSheet.js';
 import { Todo } from './views/todo.js';
 import { TaskSheet } from './sheets/TaskSheet.js';
 import { InboxSheet } from './sheets/InboxSheet.js';
+import { KoyanagiSheet } from './sheets/KoyanagiSheet.js';
 import { WishSheet } from './sheets/WishSheet.js';
 import { SleepLog } from './views/sleeplog.js';
 import { Health } from './views/health.js';
@@ -58,7 +59,8 @@ function App() {
     onGear: function () { viewS[1]('settings'); },
     onSleep: function () { setSub('health', 'sleep'); go('health'); },
     onDiet: function () { setSub('health', 'diet'); go('health'); },
-    onEditEvent: function (date, ev) { sheet[1]({ type: 'event', date: date, event: ev }); },
+    onEditEvent: function (date, ev) { if (ev && ev.ky) sheet[1]({ type: 'koyanagi', id: ev.ky.eventId }); else sheet[1]({ type: 'event', date: date, event: ev }); },
+    openKoyanagi: function (id, date) { sheet[1]({ type: 'koyanagi', id: id || null, date: date || null }); },
     onNewEvent: function (date) { sheet[1]({ type: 'event', date: date, event: null }); },
     openTask: function (date, t) { sheet[1]({ type: 'task', date: date, task: t }); },
     openInbox: function (date, item) { sheet[1]({ type: 'inbox', date: date, item: item }); },
@@ -86,6 +88,7 @@ function App() {
   if (sh && s.mode !== 'loading') {
     if (sh.type === 'event') sheetEl = html`<${EventSheet} key=${'ev' + (sh.event ? sh.event.id : 'new') + sh.date} settings=${s.settings} days=${s.days} date=${sh.date} event=${sh.event} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'inbox') sheetEl = html`<${InboxSheet} key=${'ib' + (sh.item ? sh.item.id : 'new')} settings=${s.settings} date=${sh.date} item=${sh.item} store=${store} toast=${toast} onClose=${close} />`;
+    else if (sh.type === 'koyanagi') sheetEl = html`<${KoyanagiSheet} key=${'ky' + (sh.id || 'new')} item=${(s.koyanagi || []).filter(function (x) { return x.id === sh.id; })[0]} date=${sh.date} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'wish') sheetEl = html`<${WishSheet} key=${'ws' + (sh.item ? sh.item.id : 'new')} item=${sh.item} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'task') sheetEl = html`<${TaskSheet} key=${'tk' + (sh.task ? sh.task.id : 'new')} settings=${s.settings} days=${s.days} date=${sh.date} task=${sh.task} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'actual') sheetEl = html`<${ActualSheet} settings=${s.settings} date=${sh.date} actual=${sh.actual} fromPlan=${sh.fromPlan} store=${store} toast=${toast} onClose=${close} />`;

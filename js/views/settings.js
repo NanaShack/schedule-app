@@ -25,7 +25,7 @@ export function Settings(props) {
     return [(names.length ? names.join('・') : 'なし') + 'とだけOK', 'part'];
   }
   function exportData() {
-    var data = JSON.stringify({ app: 'schedule-book', version: 1, exportedAt: new Date().toISOString(), settings: settings, days: s.days, inbox: s.inbox || [], shopping: fillShopping(s.shopping) }, null, 2);
+    var data = JSON.stringify({ app: 'schedule-book', version: 1, exportedAt: new Date().toISOString(), settings: settings, days: s.days, inbox: s.inbox || [], koyanagi: s.koyanagi || [], shopping: fillShopping(s.shopping) }, null, 2);
     try {
       var blob = new Blob([data], { type: 'application/json' });
       var a = document.createElement('a');

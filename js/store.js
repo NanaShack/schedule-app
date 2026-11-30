@@ -75,7 +75,7 @@ export function useStore() {
 
   function goLocal() {
     var saved = lsGet() || {};
-    setState({ mode: 'local', settings: fillSettings(saved.settings), days: saved.days || {}, inbox: saved.inbox || [], shopping: fillShopping(saved.shopping), error: '', user: null, okikae: null,
+    setState({ mode: 'local', settings: fillSettings(saved.settings), days: saved.days || {}, inbox: saved.inbox || [], koyanagi: saved.koyanagi || [], shopping: fillShopping(saved.shopping), error: '', user: null, okikae: null,
       books: Array.isArray(window.__TEST_BOOKS__) ? window.__TEST_BOOKS__ : [] /* テスト用(この端末モード限定) */ });
   }
   useEffect(function () {
@@ -94,15 +94,16 @@ export function useStore() {
       ref.current.okOff = watchOkikae(user.uid, setState);
       ref.current.bkOff = watchBooks(user.uid, setState);
       ref.current.unsub = col.onSnapshot(function (snap) {
-        var days = {}, settings = null, inbox = [], shopping = null;
+        var days = {}, settings = null, inbox = [], koyanagi = [], shopping = null;
         snap.docs.forEach(function (d) {
           var v = d.data(); if (!v) return;
           if (d.id === 'settings') settings = v;
           else if (d.id === 'inbox') inbox = Array.isArray(v.items) ? v.items : [];
+          else if (d.id === 'koyanagi') koyanagi = Array.isArray(v.items) ? v.items : [];
           else if (d.id === 'shopping') shopping = v;
           else if (d.id.indexOf('d-') === 0) days[d.id.slice(2)] = v;
         });
-        setState(function (s) { return Object.assign({}, s, { mode: 'db', settings: fillSettings(settings), days: days, inbox: inbox, shopping: fillShopping(shopping), error: '', user: { name: user.displayName || '', email: user.email || '' } }); });
+        setState(function (s) { return Object.assign({}, s, { mode: 'db', settings: fillSettings(settings), days: days, inbox: inbox, koyanagi: koyanagi, shopping: fillShopping(shopping), error: '', user: { name: user.displayName || '', email: user.email || '' } }); });
       }, function (err) {
         setState(function (s) { return Object.assign({}, s, { mode: s.mode === 'loading' ? 'signin' : s.mode, error: 'データを読み込めませんでした（' + ((err && err.code) || 'エラー') + '）。Firebaseのルール設定を確認してください。' }); });
       });
@@ -110,7 +111,7 @@ export function useStore() {
     return function () { offAuth(); if (ref.current.unsub) ref.current.unsub(); if (ref.current.okOff) { ref.current.okOff(); ref.current.okOff = null; } if (ref.current.bkOff) { ref.current.bkOff(); ref.current.bkOff = null; } };
   }, []);
 
-  function persistLocal(next) { lsSet({ settings: next.settings, days: next.days, inbox: next.inbox || [], shopping: fillShopping(next.shopping) }); }
+  function persistLocal(next) { lsSet({ settings: next.settings, days: next.days, inbox: next.inbox || [], koyanagi: next.koyanagi || [], shopping: fillShopping(next.shopping) }); }
   function setShopping(updater) {
     setState(function (s) {
       var copy = JSON.parse(JSON.stringify(fillShopping(s.shopping)));
@@ -126,6 +127,15 @@ export function useStore() {
       var items = updater(copy) || copy;
       var next = Object.assign({}, s, { inbox: items });
       if (s.mode === 'db') write('inbox', { items: items }); else persistLocal(next);
+      return next;
+    });
+  }
+  function setKoyanagi(updater) {
+    setState(function (s) {
+      var copy = JSON.parse(JSON.stringify(s.koyanagi || []));
+      var items = updater(copy) || copy;
+      var next = Object.assign({}, s, { koyanagi: items });
+      if (s.mode === 'db') write('koyanagi', { items: items }); else persistLocal(next);
       return next;
     });
   }
@@ -158,10 +168,11 @@ export function useStore() {
   }
   function importAll(data) {
     setState(function (s) {
-      var next = Object.assign({}, s, { settings: fillSettings(data.settings), days: data.days || {}, inbox: data.inbox || [], shopping: fillShopping(data.shopping || s.shopping) });
+      var next = Object.assign({}, s, { settings: fillSettings(data.settings), days: data.days || {}, inbox: data.inbox || [], koyanagi: Array.isArray(data.koyanagi) ? data.koyanagi : [], shopping: fillShopping(data.shopping || s.shopping) });
       if (s.mode === 'db') {
         write('settings', next.settings);
         write('inbox', { items: next.inbox });
+        write('koyanagi', { items: next.koyanagi });
         write('shopping', next.shopping);
         Object.keys(next.days).forEach(function (k) { write('d-' + k, next.days[k]); });
       } else persistLocal(next);
@@ -180,5 +191,5 @@ export function useStore() {
   function useLocalOnly() { setWantLocal(true); goLocal(); }
   function useCloud() { setWantLocal(false); location.reload(); }
   function clearError() { setState(function (s) { return Object.assign({}, s, { error: '' }); }); }
-  return { state: state, setDay: setDay, setSettings: setSettings, setInbox: setInbox, setShopping: setShopping, importAll: importAll, clearError: clearError, signIn: signIn, signOut: signOut, useLocalOnly: useLocalOnly, useCloud: useCloud };
+  return { state: state, setDay: setDay, setSettings: setSettings, setInbox: setInbox, setKoyanagi: setKoyanagi, setShopping: setShopping, importAll: importAll, clearError: clearError, signIn: signIn, signOut: signOut, useLocalOnly: useLocalOnly, useCloud: useCloud };
 }

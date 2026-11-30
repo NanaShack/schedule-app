@@ -2,6 +2,7 @@ import { parse, addDays, todayStr, toMin, hm, hm2, dur, nowMin, uid } from '../l
 import { catMap, rootOf, colorOf, isBand, inkFor } from '../lib/cats.js';
 import { getDay, workApplies, planItems, actualItems, findConflicts, goalFor } from '../lib/plan.js';
 import { segsOf, sleepBlocksFor, sleepFor, clockOf } from '../lib/sleep.js';
+import { koyanagiEventsFor } from '../lib/koyanagi.js';
 import { I, ART, Seg, DateNav } from '../ui/common.js';
 const { html, useState, useEffect, useRef } = window.htmPreact;
 
@@ -82,7 +83,7 @@ export function Timeline(props) {
         var cls = 'blk ' + (b.role === 'base' ? 'base' : act ? 'act' : 'plan') + (b.role === 'same' ? ' same' : '') + (b.role === 'inner' ? ' inner' : '') + (props.dashed && !act ? ' dashed' : '');
         var z = b.role === 'base' ? 1 : 2;
         var warn = col.warn && col.warn[it.key];
-        var style = '--c:' + color + ';--ink:' + inkFor(color) + ';top:' + top + 'px;height:' + hgt + 'px;left:' + b.left + 'px;width:' + Math.max(20, b.width) + 'px;z-index:' + z;
+        var style = (it.maybe ? 'opacity:.5;' : '') + '--c:' + color + ';--ink:' + inkFor(color) + ';top:' + top + 'px;height:' + hgt + 'px;left:' + b.left + 'px;width:' + Math.max(20, b.width) + 'px;z-index:' + z;
         return html`<button class=${cls} style=${style} onClick=${function () { props.onBlock && props.onBlock(it, col.kind); }} aria-label=${it.title + ' ' + hm(it.start) + '〜' + hm(it.end)}>
           <b>${it.title}${warn && I.warn}${it.done && ' ✓'}</b>
           ${!props.compact && hgt >= 26 && html`<span>${hm(it.start)}–${hm(it.end)}</span>`}
@@ -92,7 +93,7 @@ export function Timeline(props) {
         var color = colorOf(cm, it.cat);
         var top = y(it.start), hgt = Math.max(8, (it.end - it.start) * PX);
         var x = L + CW + 4 + (bi % 2) * 0;
-        return html`<button class="band" style=${'--c:' + color + ';top:' + top + 'px;height:' + hgt + 'px;left:' + x + 'px;z-index:4'} aria-label=${it.title + ' ' + hm(it.start) + '〜' + hm(it.end)} onClick=${function () { props.onBlock && props.onBlock(it, col.kind); }}></button>
+        return html`<button class="band" style=${(it.maybe ? 'opacity:.5;' : '') + '--c:' + color + ';top:' + top + 'px;height:' + hgt + 'px;left:' + x + 'px;z-index:4'} aria-label=${it.title + ' ' + hm(it.start) + '〜' + hm(it.end)} onClick=${function () { props.onBlock && props.onBlock(it, col.kind); }}></button>
           ${!props.compact && html`<span class="bandlabel" style=${'--c:' + color + ';top:' + top + 'px;right:' + (W - x + 4) + 'px;z-index:4'}>${it.title} ${hm(it.start)}</span>`}`;
       })}`;
     })}
@@ -109,7 +110,8 @@ export function Timeline(props) {
 export function Timetable(props) {
   var s = props.store.state, settings = s.settings, cm = catMap(settings);
   var date = props.date, day = getDay(s.days, date);
-  var plan = planItems(settings, day), acts = actualItems(day);
+  var showDay = Object.assign({}, day, { events: day.events.concat(koyanagiEventsFor(date, s.koyanagi)) }); /* 表示だけ。保存には使わない */
+  var plan = planItems(settings, showDay), acts = actualItems(day);
   var goal = goalFor(settings, date);
   var isToday = date === todayStr(), isPast = date < todayStr();
   var nm = isToday ? nowMin() : null;
@@ -159,7 +161,7 @@ export function Timetable(props) {
   function onBlock(it, kind) {
     if (it.src === 'sleep') { props.openSleep(it.sleepDate); return; }
     if (kind === 'act' || it.src === 'actual') props.openActual(date, it);
-    else if (it.src === 'event') { var e = day.events.find(function (x) { return x.id === it.id; }); if (e) props.onEditEvent(date, e); }
+    else if (it.src === 'event') { var e = showDay.events.find(function (x) { return x.id === it.id; }); if (e) props.onEditEvent(date, e); }
     else if (it.src === 'task') { var t = day.tasks.find(function (x) { return x.id === it.id; }); if (t) props.openTask(date, t); }
     else if (it.src === 'work') props.openWork(date);
     else if (it.src === 'routine') props.openRoutine(date, it);

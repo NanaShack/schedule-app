@@ -162,6 +162,21 @@ try {
     if ((await p4.textContent('body')).includes('テスト雑誌')) fail('magazine was suggested');
     await ctx4.close();
   }
+  // 小柳イベント帳: マンスリーの「イベント」で作ると、その日の時間割に出る
+  {
+    await page.click('nav.nav button:has-text("マンスリー")');
+    await page.click('button:text-is("イベント")');
+    await page.click('button:has-text("＋ イベントを追加")');
+    await page.fill('#ky-name', 'にじさんじ○○杯');
+    await page.click('button:has-text("＋ 日時を追加")');
+    await page.fill('#ky-s0', '19:00');
+    await page.click('.sheet button:text-is("保存"), [role=dialog] button:text-is("保存")');
+    await page.waitForSelector('text=出場しそう');
+    await page.click('nav.nav button:has-text("時間割")');
+    await page.waitForSelector('[aria-label^="にじさんじ○○杯(大会)"]');
+    await page.click('nav.nav button:has-text("ホーム")');
+    await page.waitForSelector('text=にじさんじ○○杯(大会)');
+  }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');

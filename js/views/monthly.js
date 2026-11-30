@@ -1,6 +1,7 @@
 import { DOW, ymd, parse, todayStr, toMin, isNatHoliday, jpDate } from '../lib/date.js';
 import { catMap, colorOf, catName } from '../lib/cats.js';
 import { getDay } from '../lib/plan.js';
+import { koyanagiEventsFor, sortKoyanagi, slotText, slotTypeName } from '../lib/koyanagi.js';
 import { I, ART, TagSheet, Seg, Gear, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState, useEffect } = window.htmPreact;
 
@@ -20,7 +21,10 @@ export function Monthly(props) {
   function move(n) { var d = new Date(y, m + n, 1); ym[1]([d.getFullYear(), d.getMonth()]); }
   var cells = monthCells(y, m);
   var t = todayStr();
+  var kyItems = s.koyanagi || [];
+  function evsOf(date) { var d = s.days[date]; return (d ? d.events : []).concat(koyanagiEventsFor(date, kyItems)); }
   var day = getDay(s.days, sel);
+  var dayEvs = evsOf(sel);
   var sub = props.sub === 'actual' ? 'diary' : props.sub;
   var ymKey = y + '-' + String(m + 1).padStart(2, '0');
   var monthNote = (settings.monthNotes || {})[ymKey] || '';
@@ -43,13 +47,24 @@ export function Monthly(props) {
       </div>
       <${Gear} onClick=${props.onGear} />
     </div>
-    <${Seg} label="表示" value=${sub} onChange=${props.setSub} options=${[['plan', '予定'], ['diary', '日記'], ['summary', 'まとめ']]} />
+    <${Seg} label="表示" value=${sub} onChange=${props.setSub} options=${[['plan', '予定'], ['diary', '日記'], ['summary', 'まとめ'], ['events', 'イベント']]} />
     ${sub === 'plan' && html`<div class="chips" role="group" aria-label="タグで絞り込む">
       ${allTags.length > 0 && html`<button class="chip" aria-pressed=${String(!tagFilter[0])} onClick=${function () { tagFilter[1](null); }}>すべて</button>`}
       ${allTags.map(function (t) { return html`<button class="chip" style=${'--c:' + t.color} aria-pressed=${String(tagFilter[0] === t.id)} onClick=${function () { tagFilter[1](tagFilter[0] === t.id ? null : t.id); }}><span class="dot"></span>${t.name}</button>`; })}
       <button class="chip" style="border-style:dashed;color:var(--accent);font-weight:700" onClick=${function () { tagSheet[1](true); }}>${allTags.length ? '✎ タグを編集' : '＋ タグを作る'}</button>
     </div>`}
-    ${sub === 'summary' ? html`
+    ${sub === 'events' ? html`<div class="card">
+      <div class="between"><span class="h2" style="font-size:14px">小柳イベント帳</span><span class="muted" style="font-size:12px">${kyItems.length}件</span></div>
+      ${sortKoyanagi(kyItems).map(function (ev) {
+        return html`<button class="evrow" style=${'--c:#ACAFD4' + (ev.status === 'maybe' ? ';opacity:.7' : '')} onClick=${function () { props.openKoyanagi(ev.id); }}>
+          <span class="body" style="gap:2px"><span class="between" style="gap:8px"><b>${ev.name}</b><span class="chip" aria-pressed=${String(ev.status !== 'maybe')} style="pointer-events:none;font-size:11px;padding:2px 8px">${ev.status === 'maybe' ? '出場しそう' : '出場決定'}</span></span>
+            ${(ev.slots || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (sl) { return html`<span>${slotTypeName(sl.type)}　${slotText(sl)}</span>`; })}</span>
+        </button>`;
+      })}
+      ${!kyItems.length && html`<div class="empty">${ART.calendar}<span>イベントはまだありません。</span></div>`}
+      <button class="btn" onClick=${function () { props.openKoyanagi(null, sel); }}>＋ イベントを追加</button>
+    </div>` : null}
+    ${sub === 'events' ? null : sub === 'summary' ? html`
     <div class="card" style="flex-direction:row;align-items:flex-start;gap:12px">
       ${ART.notebook}
       <div class="stack" style="flex-grow:1;min-width:0;gap:6px">
@@ -79,8 +94,8 @@ export function Monthly(props) {
         var dcls = 'd' + (c.dow === 0 || isNatHoliday(c.date) ? ' sun' : c.dow === 6 ? ' sat' : '');
         var body;
         if (sub === 'plan') {
-          var evs = d ? d.events.filter(passTag).sort(function (a, b) { return (a.allDay ? -1 : toMin(a.start)) - (b.allDay ? -1 : toMin(b.start)); }) : [];
-          body = html`${evs.slice(0, 2).map(function (e) { var tg = tagsOf(settings, e); return html`<span class="ev" style=${'--c:' + colorOf(cm, e.cat)}>${tg.length > 0 && html`<span style=${'color:' + tg[0].color + ';margin-right:1px'}>●</span>`}${e.title}</span>`; })}${evs.length > 2 && html`<span class="more">ほか${evs.length - 2}件</span>`}`;
+          var evs = evsOf(c.date).filter(passTag).sort(function (a, b) { return (a.allDay ? -1 : toMin(a.start)) - (b.allDay ? -1 : toMin(b.start)); });
+          body = html`${evs.slice(0, 2).map(function (e) { var tg = tagsOf(settings, e); return html`<span class="ev" style=${'--c:' + colorOf(cm, e.cat) + (e.maybe ? ';opacity:.5' : '')}>${tg.length > 0 && html`<span style=${'color:' + tg[0].color + ';margin-right:1px'}>●</span>`}${e.title}</span>`; })}${evs.length > 2 && html`<span class="more">ほか${evs.length - 2}件</span>`}`;
         } else {
           body = html`${d && d.note && html`<span class="note">${d.note.split('\n')[0]}</span>`}`;
         }
@@ -88,11 +103,11 @@ export function Monthly(props) {
       })}</div>
     </div>`}
 
-    ${sub === 'summary' ? null : sub === 'plan' ? html`<div class="card">
+    ${sub === 'summary' || sub === 'events' ? null : sub === 'plan' ? html`<div class="card">
       <div class="between"><span class="h2">${jpDate(sel)}${isNatHoliday(sel) ? '・祝日' : ''}</span>
         <button class="btn small ghost" onClick=${function () { props.onTimetable(sel); }}>時間割を見る</button></div>
-      ${day.events.filter(passTag).length ? day.events.filter(passTag).sort(function (a, b) { return (a.allDay ? -1 : toMin(a.start)) - (b.allDay ? -1 : toMin(b.start)); }).map(function (e) {
-        return html`<button class="evrow" style=${'--c:' + colorOf(cm, e.cat)} onClick=${function () { props.onEditEvent(sel, e); }}>
+      ${dayEvs.filter(passTag).length ? dayEvs.filter(passTag).sort(function (a, b) { return (a.allDay ? -1 : toMin(a.start)) - (b.allDay ? -1 : toMin(b.start)); }).map(function (e) {
+        return html`<button class="evrow" style=${'--c:' + colorOf(cm, e.cat) + (e.maybe ? ';opacity:.5' : '')} onClick=${function () { props.onEditEvent(sel, e); }}>
           <span class="time">${e.allDay ? '終日' : e.start + '–' + (e.end || '')}</span>
           <span class="body"><b>${e.title}</b><span>${catName(cm, e.cat)}${e.memo ? '／' + e.memo : ''}</span><${TagPills} settings=${settings} ev=${e} /></span>
         </button>`;
