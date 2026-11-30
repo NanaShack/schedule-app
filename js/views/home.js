@@ -105,6 +105,7 @@ export function Home(props) {
       <div class="row" style="gap:4px">${hour >= 18 || hour < 5 ? ART.night : ART.sunrise}<${Gear} onClick=${props.onGear} /></div>
     </div>
     ${props.banner}
+    <${SleepButtons} store=${props.store} toast=${props.toast} openSleep=${props.openSleep} />
     ${works && html`<div class="between" style="gap:12px">
       <span style="font-size:13px;font-weight:700">今日の通勤</span>
       <div style="width:180px"><${Seg} label="今日の通勤" value=${mode} onChange=${setCommute} options=${[['car', '車'], ['train', '電車・徒歩']]} /></div>
@@ -159,7 +160,6 @@ export function Home(props) {
       </button>
     </div>
     <button class="btn sub" style="text-align:left;display:flex;justify-content:space-between;align-items:center" onClick=${props.onHealth}><span>ヘルス(体重・歩数・睡眠時間の推移)</span><span style="color:var(--accent);font-weight:700">›</span></button>
-    <${SleepButtons} store=${props.store} toast=${props.toast} openSleep=${props.openSleep} />
     ${next && html`<div class="stack">
       <span class="label" style="font-size:13px">次の予定</span>
       <button class="card" style=${'border:none;text-align:left;flex-direction:row;align-items:center;justify-content:space-between;background:' + colorOf(cm, next.ev.cat) + ';color:' + inkFor(colorOf(cm, next.ev.cat))} onClick=${function () { props.onEditEvent(next.date, next.ev); }}>
