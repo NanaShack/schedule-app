@@ -2,7 +2,7 @@ import { toMin, hm, hm2, jpDate, uid, todayStr, nowMin } from '../lib/date.js';
 import { catMap, isBand } from '../lib/cats.js';
 import { getDay, planItems, actualItems, findConflicts, goalFor } from '../lib/plan.js';
 import { freeSlots, placeChores } from '../lib/free.js';
-import { completeTaskAt } from '../lib/tasks.js';
+import { completeTaskAt, taskMinutes } from '../lib/tasks.js';
 import { ART, Sheet, Seg, Switch, CatChips, ConflictNote } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
 
@@ -17,7 +17,7 @@ export function TaskSheet(props) {
   var draft = useState(''), draftMin = useState(30), saveToList = useState(true);
   var timed = useState(editing ? !!editing.start : true);
   var touched = useState(false);
-  var doneEnd = useState(editing && editing.end ? editing.end : hm2(nowMin())), doneStart = useState('');
+  var doneEnd = useState(editing && editing.end ? editing.end : hm2(nowMin())), doneStart = useState(''), doneErr = useState('');
   var start = useState(editing && editing.start ? editing.start : '19:00');
   var todo = useState(editing ? { title: editing.title, cat: editing.cat, end: editing.end || '20:00' } : { title: '', cat: 'other', end: '20:00' });
   var del = useState(false);
@@ -96,6 +96,8 @@ export function TaskSheet(props) {
   }
   function completeHere() {
     var r = { end: doneEnd[0] }; if (doneStart[0]) r.start = doneStart[0];
+    if (taskMinutes(editing) == null && !r.start) { doneErr[1]('開始と終了の両方を入れてください'); return; }
+    if (r.start && toMin(r.end) <= toMin(r.start)) { doneErr[1]('終了は開始より後の時刻にしてください'); return; }
     props.store.setDay(props.date, function (d) { return completeTaskAt(d, editing.id, r, Date.now()); });
     props.toast('完了にしました'); props.onClose();
   }
@@ -160,11 +162,12 @@ export function TaskSheet(props) {
     ${editing && !editing.done && html`<div class="stack" style="border-top:1px solid var(--line-2);padding-top:12px;gap:10px">
       <span style="font-size:14px;font-weight:500">終わった時刻を入れて完了</span>
       <div class="row" style="flex-wrap:wrap;gap:10px">
-        <label for="tk-dstart" style="font-size:13px;color:var(--fg-2)">開始（任意）</label>
+        <label for="tk-dstart" style="font-size:13px;color:var(--fg-2)">${editing && taskMinutes(editing) == null ? '開始' : '開始（任意）'}</label>
         <input id="tk-dstart" type="time" class="timein" value=${doneStart[0]} onChange=${function (e) { doneStart[1](e.target.value); }} />
         <label for="tk-dend" style="font-size:13px;color:var(--fg-2)">終了</label>
         <input id="tk-dend" type="time" class="timein" value=${doneEnd[0]} onChange=${function (e) { if (e.target.value) doneEnd[1](e.target.value); }} />
       </div>
+      ${doneErr[0] && html`<span role="alert" style="font-size:12px;color:var(--bad, #C0392B)">${doneErr[0]}</span>`}
       <button class="btn sub" onClick=${completeHere}>この時刻で完了にする</button>
     </div>`}
     <div class="btns"><button class="btn sub" onClick=${props.onClose}>キャンセル</button>

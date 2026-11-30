@@ -50,3 +50,22 @@ test('completeTaskAt', function () {
   assert.equal(e.actuals[0].start, '19:00');
   assert.equal(e.actuals[0].end, '19:40');
 });
+test('checkTask on another day marks done but writes no actual', function () {
+  var d = dayWith([chore]); d.date = '2026-11-29';
+  var r = checkTask(d, 'c1', at(20, 46));
+  assert.equal(r.tasks[0].done, true);
+  assert.equal(r.actuals.length, 0);
+});
+test('completeTaskAt does not duplicate an existing actual', function () {
+  var d1 = checkTask(dayWith([chore]), 'c1', at(20, 46));
+  var d2 = completeTaskAt(d1, 'c1', { end: '22:00' }, at(22, 5));
+  assert.equal(d2.actuals.length, 1);
+  assert.equal(d2.actuals[0].end, '20:46');
+});
+test('completeTaskAt on untimed todo with start+end writes an actual', function () {
+  var d = completeTaskAt(dayWith([todoNoTime]), 't1', { start: '10:00', end: '10:30' }, at(12, 0));
+  assert.equal(d.tasks[0].done, true);
+  assert.equal(d.actuals.length, 1);
+  assert.equal(d.actuals[0].start, '10:00');
+  assert.equal(d.actuals[0].end, '10:30');
+});

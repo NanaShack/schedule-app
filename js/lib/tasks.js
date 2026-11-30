@@ -1,5 +1,5 @@
 /* 家事・ToDo のチェックを実績に残す。day を受け取り新しい day を返す(元は変えない) */
-import { toMin, hm2, uid } from './date.js';
+import { toMin, hm2, uid, ymd } from './date.js';
 
 export function taskMinutes(task) {
   if (task.kind === 'chore') return task.min || 30;
@@ -28,6 +28,11 @@ function finish(day, taskId, range, nowMs) {
 
 export function checkTask(day, taskId, nowMs) {
   var n = new Date(nowMs);
+  if (day.date && day.date !== ymd(n)) {
+    var d = copyDay(day);
+    d.tasks.forEach(function (t) { if (t.id === taskId) { t.done = true; t.doneAt = nowMs; } });
+    return d;
+  }
   return finish(day, taskId, { end: hm2(n.getHours() * 60 + n.getMinutes()) }, nowMs);
 }
 
