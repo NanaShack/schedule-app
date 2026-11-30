@@ -25,6 +25,10 @@ export function Home(props) {
   var todos = day.tasks.filter(function (x) { return !x.start && !x.done; });
   var shopLeft = fillShopping(s.shopping).items.filter(function (x) { return !x.done; }).length;
   var yd = s.days[addDays(t, -1)], ySteps = yd && typeof yd.steps === 'number' ? yd.steps : null;
+  var inboxLeft = (s.inbox || []).filter(function (x) { return !x.done; }).length;
+  var counts = [];
+  if (inboxLeft > 0) counts.push('いつかやる ' + inboxLeft + '件');
+  if (shopLeft > 0) counts.push('買い物 ' + shopLeft + '件');
   var hints = [];
   if (shopLeft > 0) hints.push('帰りに買い物があります');
   if (ySteps != null && ySteps < 3000) hints.push('昨日は' + ySteps.toLocaleString('ja-JP') + '歩でした');
@@ -50,9 +54,10 @@ export function Home(props) {
   }
   function flowRow(it) {
     var band = isBand(cm, it.cat), color = colorOf(cm, it.cat);
+    var evObj = it.src === 'event' ? day.events.filter(function (x) { return x.id === it.id; })[0] : null;
     return html`<button class="evrow" style=${'--c:' + color + (band ? ';opacity:.55' : '')} onClick=${function () { openItem(it); }}>
       <span class="time">${fmtMin(it.start)}</span>
-      <span class="body"><b>${it.title}</b><span>${fmtMin(it.start)}〜${fmtMin(it.end)}・${catName(cm, it.cat)}${it.done ? '・完了' : ''}</span></span>
+      <span class="body"><b>${it.title}</b><span>${fmtMin(it.start)}〜${fmtMin(it.end)}・${catName(cm, it.cat)}${it.done ? '・完了' : ''}</span>${evObj && html`<${TagPills} settings=${settings} ev=${evObj} />`}</span>
     </button>`;
   }
   var links = safeLinks(settings);
@@ -93,6 +98,7 @@ export function Home(props) {
           <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(t, x); }}><span class="title">${x.title}</span></button>
         </div>`;
       }) : html`<span class="muted" style="font-size:12px">時間の決まっていないやることはありません。</span>`}
+      ${counts.length > 0 && html`<button class="muted" style="border:none;background:none;padding:0;text-align:left;font-size:11px" onClick=${props.onTodo}>${counts.join('・')}</button>`}
     </div>
     ${/* Task 8: 「やりたい」リストをここに入れる */ null}
     ${links.length > 0 && html`<div class="row" style="flex-wrap:wrap;gap:8px">${links.map(function (l) {
