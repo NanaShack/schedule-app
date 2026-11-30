@@ -12,9 +12,34 @@ export function workApplies(settings, day) {
   if (settings.work.skipHoliday && isNatHoliday(day.date)) return false;
   return true;
 }
+export function commuteMode(settings, day) {
+  if (day.commute === 'car' || day.commute === 'train') return day.commute;
+  return settings.commute && settings.commute.default === 'train' ? 'train' : 'car';
+}
+function validMin(t) { return typeof t === 'string' && /^\d{1,2}:\d{2}$/.test(t); }
 export function planItems(settings, day) {
   var items = [];
-  if (workApplies(settings, day)) items.push({ key: 'work', src: 'work', title: '仕事', cat: 'work', start: toMin(settings.work.start), end: toMin(settings.work.end) });
+  var works = workApplies(settings, day);
+  if (works) {
+    var ws = toMin(settings.work.start), we = toMin(settings.work.end);
+    items.push({ key: 'work', src: 'work', title: '仕事', cat: 'work', start: ws, end: we });
+    var mode = commuteMode(settings, day), label = mode === 'train' ? '電車' : '車';
+    var cm = (settings.commute && settings.commute[mode]) || {};
+    var go = +cm.go || 0, back = +cm.back || 0;
+    if (go > 0) items.push({ key: 'c:go', src: 'commute', title: '通勤(行き・' + label + ')', cat: 'commute', start: ws - go, end: ws });
+    if (back > 0) items.push({ key: 'c:back', src: 'commute', title: '通勤(帰り・' + label + ')', cat: 'commute', start: we, end: we + back });
+  }
+  var rt = settings.routines || {};
+  var ov = day.routine || {};
+  ((works ? rt.weekday : rt.holiday) || []).forEach(function (r) {
+    if (!r || !r.id) return;
+    var o = ov[r.id] || {};
+    if (o.off) return;
+    var st = o.start || r.start;
+    if (!validMin(st)) return;
+    var mn = +(o.min || r.min) || 30;
+    items.push({ key: 'r:' + r.id, src: 'routine', id: r.id, title: r.title || '', cat: r.cat || 'life', start: toMin(st), end: toMin(st) + mn });
+  });
   day.events.forEach(function (e) { if (!e.allDay && e.start) items.push({ key: 'e:' + e.id, src: 'event', id: e.id, title: e.title, cat: e.cat, start: toMin(e.start), end: Math.max(toMin(e.end || e.start), toMin(e.start) + 15) }); });
   day.tasks.forEach(function (t) { if (t.start) items.push({ key: 't:' + t.id, src: 'task', id: t.id, title: t.title, cat: t.cat, start: toMin(t.start), end: toMin(t.end) || toMin(t.start) + (t.min || 30), done: t.done }); });
   items.forEach(function (it) { if (it.end <= it.start) it.end += 1440; });

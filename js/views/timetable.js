@@ -132,6 +132,16 @@ export function Timetable(props) {
     });
     props.toast('「' + p.title + '」を記録しました');
   }
+  function recordAllAsPlanned() {
+    var list = pending.slice();
+    props.store.setDay(date, function (d) {
+      list.forEach(function (p) {
+        d.actuals.push({ id: uid(), link: p.key, title: p.title, cat: p.cat, start: hm2(p.start), end: hm2(p.end) });
+      });
+      return d;
+    });
+    props.toast(list.length + '件を記録しました');
+  }
   var sleepBlocks = sleepBlocksFor(s.days, date);
 
   function onBlock(it, kind) {
@@ -140,6 +150,8 @@ export function Timetable(props) {
     else if (it.src === 'event') { var e = day.events.find(function (x) { return x.id === it.id; }); if (e) props.onEditEvent(date, e); }
     else if (it.src === 'task') { var t = day.tasks.find(function (x) { return x.id === it.id; }); if (t) props.openTask(date, t); }
     else if (it.src === 'work') props.openWork(date);
+    else if (it.src === 'routine') props.openRoutine(date, it);
+    else if (it.src === 'commute') props.openCommute(date);
   }
 
   var wakeMs = day.wake, bedMs = day.bed;
@@ -167,7 +179,7 @@ export function Timetable(props) {
         })}</span>`}
       </button>
       ${pending.length > 0 && html`<div class="card tight">
-        <span class="label">まだ記録していない予定</span>
+        <div class="between"><span class="label">まだ記録していない予定</span><button class="btn small" onClick=${recordAllAsPlanned}>すべて予定どおり</button></div>
         ${pending.map(function (p) {
           return html`<div class="row" style="gap:8px">
             <span style=${'width:4px;align-self:stretch;border-radius:2px;background:' + colorOf(cm, p.cat)}></span>

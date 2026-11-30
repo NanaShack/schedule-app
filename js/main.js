@@ -8,6 +8,8 @@ import { Timetable } from './views/timetable.js';
 import { ActualSheet } from './sheets/ActualSheet.js';
 import { SleepSheet } from './sheets/SleepSheet.js';
 import { WorkSheet } from './sheets/WorkSheet.js';
+import { RoutineDaySheet } from './sheets/RoutineDaySheet.js';
+import { CommuteSheet } from './sheets/CommuteSheet.js';
 import { Todo } from './views/todo.js';
 import { TaskSheet } from './sheets/TaskSheet.js';
 import { InboxSheet } from './sheets/InboxSheet.js';
@@ -53,7 +55,9 @@ function App() {
     openInbox: function (date, item) { sheet[1]({ type: 'inbox', date: date, item: item }); },
     openActual: function (date, a, p) { sheet[1]({ type: 'actual', date: date, actual: a && a.src === 'actual' ? a : null, fromPlan: p || null }); },
     openSleep: function (date, opts) { sheet[1]({ type: 'sleep', date: date, opts: opts || {} }); },
-    openWork: function (date) { sheet[1]({ type: 'work', date: date }); }
+    openWork: function (date) { sheet[1]({ type: 'work', date: date }); },
+    openRoutine: function (date, item) { sheet[1]({ type: 'routine', date: date, item: item }); },
+    openCommute: function (date) { sheet[1]({ type: 'commute', date: date }); }
   };
 
   var page;
@@ -76,6 +80,8 @@ function App() {
     else if (sh.type === 'actual') sheetEl = html`<${ActualSheet} settings=${s.settings} date=${sh.date} actual=${sh.actual} fromPlan=${sh.fromPlan} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'sleep') sheetEl = html`<${SleepSheet} key=${'sl' + sh.date} days=${s.days} date=${sh.date} opts=${sh.opts} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'work') sheetEl = html`<${WorkSheet} settings=${s.settings} date=${sh.date} store=${store} toast=${toast} onClose=${close} />`;
+    else if (sh.type === 'routine') sheetEl = html`<${RoutineDaySheet} key=${'rd' + sh.item.key + sh.date} date=${sh.date} item=${sh.item} store=${store} toast=${toast} onClose=${close} />`;
+    else if (sh.type === 'commute') sheetEl = html`<${CommuteSheet} settings=${s.settings} days=${s.days} date=${sh.date} store=${store} toast=${toast} onClose=${close} />`;
   }
 
   var tabs = [['home', 'ホーム', I.home], ['monthly', 'マンスリー', I.cal], ['time', '時間割', I.clock], ['todo', 'ToDo', I.list], ['health', 'ヘルス', I.heart]];

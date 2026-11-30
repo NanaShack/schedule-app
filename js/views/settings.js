@@ -1,7 +1,7 @@
 import { DOW, todayStr, toMin, hm, dur, uid } from '../lib/date.js';
 import { PALETTE, fillShopping } from '../lib/settings.js';
 import { FB_READY } from '../store.js';
-import { I, TagEditor, Sheet, Switch } from '../ui/common.js';
+import { I, TagEditor, Sheet, Switch, Seg, CatChips } from '../ui/common.js';
 import { GoalSheet } from './sleeplog.js';
 const { html, useState, useRef } = window.htmPreact;
 
@@ -12,6 +12,8 @@ export function Settings(props) {
   var goalS = useState(false);
   var newChore = useState(''), newChoreMin = useState(30);
   var importS = useState(null);
+  var rtKind = useState('weekday'), editRt = useState(null);
+  var newLink = useState({ name: '', url: '' });
   var fileRef = useRef(null);
   function upd(fn) { store.setSettings(fn); }
   var tops = settings.cats.filter(function (c) { return !c.parent; });
@@ -94,6 +96,51 @@ export function Settings(props) {
       </div>
     </div>
 
+    <span class="section-title">通勤</span>
+    <div class="card">
+      ${[['car', '車'], ['train', '電車']].map(function (m) {
+        return html`<div class="row" style="flex-wrap:wrap;gap:8px">
+          <span style="font-size:13px;font-weight:700;width:36px">${m[1]}</span>
+          ${[['go', '行き'], ['back', '帰り']].map(function (w) {
+            var id = 'cm-' + m[0] + '-' + w[0];
+            return html`<label for=${id} style="font-size:13px;color:var(--fg-2)">${w[1]}</label>
+              <input id=${id} type="number" min="0" step="5" class="input" style="width:76px" value=${String(settings.commute[m[0]][w[0]])} onChange=${function (e) { var n = Math.max(0, Math.round(+e.target.value) || 0); upd(function (st) { st.commute[m[0]][w[0]] = n; return st; }); }} /><span class="muted" style="font-size:12px">分</span>`;
+          })}
+        </div>`;
+      })}
+      <${Seg} label="ふだんの通勤" value=${settings.commute.default} onChange=${function (v) { upd(function (st) { st.commute.default = v; return st; }); }} options=${[['car', 'ふだんは車'], ['train', 'ふだんは電車']]} />
+      <span class="muted" style="font-size:12px;line-height:1.6">仕事がある日の時間割に、仕事の前後の通勤が入ります。日ごとの車・電車は、時間割で通勤をタップすると変えられます。</span>
+    </div>
+
+    <span class="section-title">毎日の型</span>
+    <div class="card" style="padding:0;gap:0">
+      <div style="padding:10px 12px"><${Seg} label="型の種類" value=${rtKind[0]} onChange=${rtKind[1]} options=${[['weekday', '平日（仕事がある日）'], ['holiday', '休日']]} /></div>
+      ${settings.routines[rtKind[0]].map(function (r) {
+        return html`<button class="row" style="border:none;background:none;padding:10px 14px;border-top:1px solid var(--line-2);text-align:left;gap:10px" onClick=${function () { editRt[1]({ kind: rtKind[0], id: r.id }); }}>
+          <span style=${'width:4px;align-self:stretch;border-radius:2px;background:' + ((settings.cats.find(function (c) { return c.id === r.cat; }) || {}).color || '#BDB7B0')}></span>
+          <span style="flex-grow:1;font-size:14px;overflow-wrap:anywhere">${r.title}</span>
+          <span class="num muted" style="font-size:12px">${r.start} / ${r.min}分</span><span class="muted">›</span></button>`;
+      })}
+      <button style="border:none;border-top:1px solid var(--line-2);background:none;padding:12px 14px;text-align:left;font-weight:700;color:var(--accent);font-size:14px" onClick=${function () { var id = 'r' + uid(), k = rtKind[0]; upd(function (st) { st.routines[k].push({ id: id, title: '新しい項目', start: '07:00', min: 30, cat: 'life' }); return st; }); editRt[1]({ kind: k, id: id }); }}>＋ 項目を追加</button>
+    </div>
+    <p class="muted" style="font-size:11px;margin:0">時間割に毎日自動で入ります。その日だけ変えたいときは、時間割で項目をタップしてください。</p>
+
+    <span class="section-title">アプリへのリンク</span>
+    <div class="card" style="padding:0;gap:0">
+      ${settings.links.map(function (l, i) {
+        return html`<div class="row" style="gap:6px;padding:8px 12px;border-bottom:1px solid var(--line-2)">
+          <label class="sr" for=${'ln-n' + i}>名前</label><input id=${'ln-n' + i} class="input" style="width:35%;flex:none" value=${l.name} onChange=${function (e) { var v = e.target.value; upd(function (st) { st.links[i].name = v; return st; }); }} />
+          <label class="sr" for=${'ln-u' + i}>URL</label><input id=${'ln-u' + i} class="input" style="flex-grow:1;min-width:0" value=${l.url} onChange=${function (e) { var v = e.target.value; upd(function (st) { st.links[i].url = v; return st; }); }} />
+          <button class="stepper" aria-label=${l.name + 'を削除'} style="color:var(--bad)" onClick=${function () { upd(function (st) { st.links.splice(i, 1); return st; }); }}>×</button>
+        </div>`;
+      })}
+      <div class="row" style="padding:10px 12px;gap:6px">
+        <label class="sr" for="nl-n">リンクの名前</label><input id="nl-n" class="input" style="width:35%;flex:none" placeholder="名前" value=${newLink[0].name} onInput=${function (e) { newLink[1](Object.assign({}, newLink[0], { name: e.target.value })); }} />
+        <label class="sr" for="nl-u">リンクのURL</label><input id="nl-u" class="input" style="flex-grow:1;min-width:0" placeholder="https://" value=${newLink[0].url} onInput=${function (e) { newLink[1](Object.assign({}, newLink[0], { url: e.target.value })); }} />
+        <button class="btn small" style="padding:10px 14px;border-radius:10px;white-space:nowrap;flex:none" onClick=${function () { var n = newLink[0].name.trim(), u = newLink[0].url.trim(); if (!n || !u) return; upd(function (st) { st.links.push({ name: n, url: u }); return st; }); newLink[1]({ name: '', url: '' }); }}>追加</button>
+      </div>
+    </div>
+
     <span class="section-title">カテゴリ・色・重なりのルール</span>
     <div class="card" style="padding:0;gap:0">
       ${tops.map(function (c) {
@@ -129,6 +176,7 @@ export function Settings(props) {
     <p class="muted" style="font-size:11px;margin:0">ダークモードは端末の設定に合わせて切り替わります。祝日は2025〜2027年に対応しています。</p>
 
     ${editCat[0] && html`<${CatSheet} settings=${settings} id=${editCat[0]} store=${store} toast=${props.toast} onClose=${function () { editCat[1](null); }} />`}
+    ${editRt[0] && html`<${RoutineSheet} settings=${settings} kind=${editRt[0].kind} id=${editRt[0].id} store=${store} toast=${props.toast} onClose=${function () { editRt[1](null); }} />`}
     ${goalS[0] && html`<${GoalSheet} settings=${settings} store=${store} toast=${props.toast} onClose=${function () { goalS[1](false); }} />`}
     ${importS[0] && html`<${Sheet} title="読み込み" onClose=${function () { importS[1](null); }}>
       <h2 class="h2" style="font-size:18px">データを読み込みますか？</h2>
@@ -194,5 +242,37 @@ export function CatSheet(props) {
       </div>`}
     <div class="btns"><button class="btn sub" onClick=${props.onClose}>キャンセル</button><button class="btn" onClick=${save}>保存</button></div>
     ${v.id !== 'other' && (del[0] ? html`<div class="btns"><button class="btn sub" onClick=${function () { del[1](false); }}>やめる</button><button class="btn danger" onClick=${remove}>本当に削除する</button></div>` : html`<button class="btn danger" onClick=${function () { del[1](true); }}>このカテゴリを削除</button>`)}
+  </${Sheet}>`;
+}
+
+export function RoutineSheet(props) {
+  var settings = props.settings;
+  var r = settings.routines[props.kind].find(function (x) { return x.id === props.id; });
+  var f = useState(r ? JSON.parse(JSON.stringify(r)) : null);
+  if (!r || !f[0]) return null;
+  var v = f[0], set = function (k, val) { var n = Object.assign({}, v); n[k] = val; f[1](n); };
+  function save() {
+    var title = (v.title || '').trim();
+    if (!title || !v.start) { props.toast('名前と開始時刻を入れてください'); return; }
+    var item = { id: v.id, title: title, start: v.start, min: Math.max(5, +v.min || 30), cat: v.cat || 'life' };
+    props.store.setSettings(function (st) { st.routines[props.kind] = st.routines[props.kind].map(function (x) { return x.id === v.id ? item : x; }); return st; });
+    props.toast('保存しました'); props.onClose();
+  }
+  function remove() {
+    props.store.setSettings(function (st) { st.routines[props.kind] = st.routines[props.kind].filter(function (x) { return x.id !== v.id; }); return st; });
+    props.toast('削除しました'); props.onClose();
+  }
+  return html`<${Sheet} title="毎日の型" onClose=${props.onClose}>
+    <h2 class="h2" style="font-size:18px">${props.kind === 'weekday' ? '平日' : '休日'}の型を編集</h2>
+    <label class="field" for="rt-title">名前<input id="rt-title" class="input" value=${v.title} onInput=${function (e) { set('title', e.target.value); }} /></label>
+    <div class="row" style="flex-wrap:wrap">
+      <label for="rt-start" style="font-size:13px;color:var(--fg-2)">開始</label>
+      <input id="rt-start" type="time" class="timein" value=${v.start} onChange=${function (e) { set('start', e.target.value); }} />
+      <label for="rt-min" style="font-size:13px;color:var(--fg-2)">時間(分)</label>
+      <input id="rt-min" type="number" min="5" step="5" class="input" style="width:90px" value=${String(v.min)} onInput=${function (e) { set('min', e.target.value); }} />
+    </div>
+    <div class="stack"><span class="label">カテゴリ</span><${CatChips} settings=${settings} value=${v.cat} onChange=${function (c) { set('cat', c); }} /></div>
+    <div class="btns"><button class="btn sub" onClick=${props.onClose}>キャンセル</button><button class="btn" onClick=${save}>保存</button></div>
+    <button class="btn danger" onClick=${remove}>この項目を削除</button>
   </${Sheet}>`;
 }

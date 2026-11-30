@@ -14,7 +14,9 @@ const url = 'http://127.0.0.1:' + server.address().port + '/';
 const errors = [];
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage();
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date(2026, 10, 30, 9, 0, 0));
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && (m.location().url || '').startsWith(url)) errors.push('console: ' + m.text()); });
   await page.route('**/gstatic.com/**', r => r.abort());
@@ -26,13 +28,28 @@ try {
   const names = (await page.$$eval('nav.nav button', bs => bs.map(b => b.textContent.trim())));
   const want = ['ホーム', 'マンスリー', '時間割', 'ToDo', 'ヘルス'];
   if (JSON.stringify(names) !== JSON.stringify(want)) fail('tabs ' + JSON.stringify(names));
-  const d = new Date(); const today = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  const d = new Date(2026, 10, 30); const today = (d.getMonth() + 1) + '月' + d.getDate() + '日';
   if (!(await page.textContent('body')).includes(today)) fail('home lacks ' + today);
   for (const n of want) {
     await page.click('nav.nav button:has-text("' + n + '")');
     await page.waitForTimeout(150);
     if (!(await page.$('nav.nav'))) fail('nav gone after ' + n);
   }
+  // 通勤と毎日の型(2026-11-30 は月曜)
+  await page.click('button[aria-label="設定"]');
+  await page.waitForSelector('text=毎日の型');
+  await page.click('button:has-text("項目を追加")');
+  await page.fill('#rt-title', '起きる・支度');
+  await page.fill('#rt-start', '07:00');
+  await page.fill('#rt-min', '50');
+  await page.click('button:has-text("保存")');
+  await page.waitForSelector('text=起きる・支度');
+  await page.click('button[aria-label="戻る"]');
+  await page.click('nav.nav button:has-text("時間割")');
+  await page.waitForSelector('button.blk');
+  const blks = await page.$$eval('button.blk', bs => bs.map(b => b.getAttribute('aria-label') || ''));
+  if (!blks.some(t => t.startsWith('起きる・支度'))) fail('routine missing ' + JSON.stringify(blks));
+  if (!blks.some(t => t.startsWith('通勤(行き・車)'))) fail('commute missing ' + JSON.stringify(blks));
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');
