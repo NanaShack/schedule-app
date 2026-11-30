@@ -5,7 +5,7 @@ import { getDay, goalFor, planItems, commuteMode, workApplies } from '../lib/pla
 import { checkTask, uncheckTask, todayTaskList } from '../lib/tasks.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
 import { todayFreeSlots } from '../lib/free.js';
-import { suggestFor } from '../lib/suggest.js';
+import { bigSlot, pickOne } from '../lib/suggest.js';
 import { bookCandidates, bookSuggestion } from '../lib/books.js';
 import { missingRecords, autoTodos } from '../lib/records.js';
 import { koyanagiEventsFor } from '../lib/koyanagi.js';
@@ -19,7 +19,7 @@ function safeLinks(settings) {
 
 export function Home(props) {
   var s = props.store.state, settings = s.settings, cm = catMap(settings);
-  var turnS = useState({}), turns = turnS[0];
+  var turnS = useState(0), turn = turnS[0]; // おすすめの「ほかの」
   var t = todayStr(), day = getDay(s.days, t);
   var sl = sleepFor(s.days, t);
   var goal = goalFor(settings, t);
@@ -67,27 +67,22 @@ export function Home(props) {
   }
   var wishes = (Array.isArray(settings.wishes) ? settings.wishes : []).filter(function (w) { return w && w.name; });
   var slots = todayFreeSlots({ settings: settings, days: s.days, date: t, now: nowMin() });
-  function doSuggest(slot, sg) {
+  /* まとまった空き時間(60分以上)がある日だけ、時間割とは分けて1つだけ誘う。やるを押したら今日はもう出さない */
+  var big = bigSlot(slots);
+  var bookSgs = bookCandidates(s.books || [], { includeDone: settings.bookIncludeDone }).map(function (b) { return bookSuggestion(b, 30); });
+  var tookToday = day.tasks.some(function (x) { return x.wish || x.book; });
+  var pick = big && !tookToday ? pickOne({ slot: big, wishes: wishes, books: bookSgs, last: settings.suggestLast || {}, turn: turn, seed: t + ':' + (big.origStart != null ? big.origStart : big.start) }) : null;
+  function doSuggest(sg) {
     var w = sg.wishId ? wishes.filter(function (x) { return x.id === sg.wishId; })[0] : null;
-    var title = w ? w.name : sg.title || sg.text;
-    var endM = Math.min(slot.start + sg.min, 1439), startM = Math.min(slot.start, endM - 1);
-    var task = { id: uid(), kind: 'todo', title: title, cat: sg.cat, start: hm2(startM), end: hm2(endM), done: false, doneAt: null };
+    var task = { id: uid(), kind: 'todo', title: w ? w.name : sg.title || sg.text, cat: sg.cat, start: null, end: null, done: false, doneAt: null };
     if (sg.wishId) task.wish = sg.wishId; else task.book = sg.bookId;
     props.store.setDay(t, function (d) { d.tasks.push(task); return d; });
     props.store.setSettings(function (st) { st.suggestLast = Object.assign({}, st.suggestLast); st.suggestLast[sg.key] = t; return st; });
-    props.toast('予定に入れました');
+    props.toast('やることに入れました');
   }
-  var bookSgs = bookCandidates(s.books || [], { includeDone: settings.bookIncludeDone }).map(function (b) { return bookSuggestion(b, 30); });
+  function durJa(m) { return m >= 60 ? Math.floor(m / 60) + '時間' + (m % 60 ? (m % 60) + '分' : '') : m + '分'; }
   function slotRow(slot) {
-    var sid = slot.origStart != null ? slot.origStart : slot.start; // 現在時刻で切られても変わらない識別子
-    var sgs = suggestFor({ slot: slot, wishes: wishes, books: bookSgs, last: settings.suggestLast || {}, turn: turns[sid] || 0, seed: t + ':' + sid });
-    return html`<div class="stack" style="gap:6px;padding:8px 0;border-top:1px dashed var(--line-2)">
-      <div class="between"><span class="row" style="gap:8px"><span class="time">${fmtMin(slot.start)}</span><b style="font-size:13px">[空き ${slot.end - slot.start}分]</b></span>
-        ${sgs.length > 0 && html`<button class="btn small ghost" style="padding:4px 12px" onClick=${function () { var n = Object.assign({}, turns); n[sid] = (turns[sid] || 0) + 1; turnS[1](n); }}>ほかの</button>`}</div>
-      ${sgs.map(function (sg) {
-        return html`<div class="between" style="gap:8px"><span style="font-size:14px">${sg.text}</span><button class="btn small" style="padding:4px 14px" aria-label=${sg.text + ' をやる'} onClick=${function () { doSuggest(slot, sg); }}>やる</button></div>`;
-      })}
-    </div>`;
+    return html`<div class="row" style="gap:8px;padding:6px 0;border-top:1px dashed var(--line-2)"><span class="time">${fmtMin(slot.start)}</span><span class="muted" style="font-size:12px">空き ${durJa(slot.end - slot.start)}</span></div>`;
   }
   var flow = items.map(function (it) { return { at: it.start, tie: 0, el: flowRow(it) }; })
     .concat(slots.map(function (sl) { return { at: sl.start, tie: 1, el: slotRow(sl) }; }))
@@ -125,6 +120,11 @@ export function Home(props) {
       ${flow.map(function (f) { return f.el; })}
       ${!items.length && !allDay.length && html`<div class="empty">${ART.calendar}<span>今日の予定はありません。マンスリーの＋から追加できます。</span></div>`}
     </div>
+    ${pick && html`<div class="card" style="gap:8px">
+      <div class="between"><span class="h2">今日のおすすめ</span><button class="btn small ghost" style="padding:4px 12px" onClick=${function () { turnS[1](turn + 1); }}>ほかの</button></div>
+      <span class="muted" style="font-size:12px">空き時間 ${fmtMin(big.start)}〜${fmtMin(big.end)}(${durJa(big.end - big.start)})</span>
+      <div class="between" style="gap:8px"><span style="font-size:15px;font-weight:700">${pick.text}</span><button class="btn small" style="padding:4px 14px" aria-label=${pick.text + ' をやる'} onClick=${function () { doSuggest(pick); }}>やる</button></div>
+    </div>`}
     <div class="card">
       <div class="between"><span class="h2">やること</span><button class="btn small ghost" style="padding:4px 12px" onClick=${props.onTodo}>ToDo ›</button></div>
       ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props); }} />`; })}

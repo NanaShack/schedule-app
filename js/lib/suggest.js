@@ -34,17 +34,34 @@ function order(list, last, rnd) {
   return tagged.map(function (t) { return t.x; });
 }
 
-export function suggestFor(o) {
-  var len = o.slot.end - o.slot.start, last = o.last || {}, turn = o.turn || 0;
+/* 空き時間に合う候補を2つの列に分けて並べる(A=スマホを置く系、B=それ以外と本)。最近やっていないものが先 */
+function lists(o) {
+  var len = o.slot.end - o.slot.start, last = o.last || {};
   var rnd = mulberry32(hashSeed(o.seed));
   var fits = (o.wishes || []).filter(function (w) { return w && w.min <= len; });
   var A = fits.filter(function (w) { return w.phoneFree; }).map(fromWish);
   var B = fits.filter(function (w) { return !w.phoneFree; }).map(fromWish)
     .concat((o.books || []).map(function (b) { return Object.assign({}, b, { min: Math.min(b.min, len) }); }));
-  A = order(A, last, rnd);
-  B = order(B, last, rnd);
-  var out = [];
-  if (B.length) out.push(B[turn % B.length]);
-  if (A.length) out.push(A[turn % A.length]);
+  return { A: order(A, last, rnd), B: order(B, last, rnd) };
+}
+export function suggestFor(o) {
+  var l = lists(o), turn = o.turn || 0, out = [];
+  if (l.B.length) out.push(l.B[turn % l.B.length]);
+  if (l.A.length) out.push(l.A[turn % l.A.length]);
   return out;
+}
+
+/* まとまった空き時間(60分以上)のうち一番長いもの。なければ null */
+export var BIG_SLOT_MIN = 60;
+export function bigSlot(slots) {
+  var best = null;
+  (slots || []).forEach(function (s) { var len = s.end - s.start; if (len >= BIG_SLOT_MIN && (!best || len > best.end - best.start)) best = Object.assign({}, s); });
+  return best;
+}
+
+/* 1日1つだけ出す誘い。勉強などとスマホを置く系を交互に並べ、「ほかの」(turn)で順に替わる */
+export function pickOne(o) {
+  var l = lists(o), list = [];
+  for (var i = 0; i < Math.max(l.A.length, l.B.length); i++) { if (l.B[i]) list.push(l.B[i]); if (l.A[i]) list.push(l.A[i]); }
+  return list.length ? list[(o.turn || 0) % list.length] : null;
 }

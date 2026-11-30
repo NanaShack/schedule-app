@@ -215,15 +215,20 @@ try {
     await p3.route('**/fonts.gstatic.com/**', r => r.abort());
     await p3.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
     await p3.goto(url);
-    await p3.waitForSelector('text=[空き');
-    let body3 = await p3.textContent('body');
-    if (!body3.includes('散歩に行きませんか') && !body3.includes('ストレッチしませんか')) fail('home lacks a free-slot invitation');
-    await p3.click('button:text-is("ほかの") >> nth=0');
-    await p3.click('button[aria-label$="をやる"] >> nth=0');
-    await p3.waitForSelector('text=予定に入れました');
-    await p3.waitForFunction(() => /散歩|ストレッチ/.test(document.querySelector('.evrow') ? document.body.textContent : '') && !!document.querySelector('.evrow b'));
-    const titles = await p3.$$eval('.evrow b', bs => bs.map(b => b.textContent));
-    if (!titles.some(t => t === '散歩' || t === 'ストレッチ')) fail('やる did not add a todo to the flow ' + JSON.stringify(titles));
+    // まとまった空き時間がある日は、時間割とは別に「今日のおすすめ」を1つだけ出す
+    await p3.waitForSelector('text=今日のおすすめ');
+    if ((await p3.$$('button[aria-label$="をやる"]')).length !== 1) fail('should show exactly one suggestion');
+    if ((await p3.$$('.card:has(.h2:text-is("今日の流れ")) button[aria-label$="をやる"]')).length) fail('suggestion inside the flow');
+    await p3.waitForSelector('text=空き'); // 流れには空き時間だけが出る
+    const card = '.card:has(.h2:text-is("今日のおすすめ"))';
+    const before = await p3.textContent(card);
+    await p3.click('button:text-is("ほかの")');
+    if ((await p3.textContent(card)) === before) fail('ほかの did not change the suggestion');
+    await p3.click('button[aria-label$="をやる"]');
+    await p3.waitForSelector('text=やることに入れました');
+    await p3.waitForFunction(() => !document.body.textContent.includes('今日のおすすめ')); // やったら今日はもう出さない
+    const todoText = await p3.textContent('.card:has(.h2:text-is("やること"))');
+    if (!/散歩|ストレッチ/.test(todoText)) fail('やる did not add to やること ' + todoText);
     await p3.click('nav.nav button:has-text("ToDo")');
     await p3.waitForSelector('text=やりたいこと（何度でも）');
     await p3.click('.between:has-text("やりたいこと（何度でも）") button:has-text("追加")');
@@ -246,7 +251,7 @@ try {
       window.__TEST_BOOKS__ = [{ id: 'BOOK-0001', title: 'テスト本', status: '未読', kind: '小説' }, { id: 'BOOK-0002', title: 'テスト雑誌', status: '未読', kind: '雑誌' }];
     });
     await p4.goto(url);
-    await p4.waitForSelector('text=[空き');
+    await p4.waitForSelector('text=今日のおすすめ');
     let seen = false;
     for (let i = 0; i < 8 && !seen; i++) {
       if ((await p4.textContent('body')).includes('『テスト本』を読み始めませんか')) { seen = true; break; }

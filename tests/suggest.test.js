@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wishText, suggestFor } from '../js/lib/suggest.js';
+import { wishText, suggestFor, bigSlot, pickOne } from '../js/lib/suggest.js';
 import { fillSettings } from '../js/lib/settings.js';
 
 var walk = { id: 'walk', name: '散歩', min: 20, kind: 'move', phoneFree: true, prompt: '20分散歩に行きませんか' };
@@ -78,4 +78,23 @@ test('fillSettings: 保存済みの wishes は残り、無ければ初期2件', 
   assert.deepEqual(seeded.map(function (w) { return w.id; }), ['w-walk', 'w-stretch']);
   assert.equal(seeded[0].prompt, '20分散歩に行きませんか');
   assert.deepEqual(fillSettings(null).wishes.map(function (w) { return w.name; }), ['散歩', 'ストレッチ']);
+});
+
+test('bigSlot: the longest free block of 60 minutes or more, else null', function () {
+  assert.equal(bigSlot([{ start: 600, end: 645 }, { start: 1080, end: 1130 }]), null);
+  assert.deepEqual(bigSlot([{ start: 600, end: 660 }, { start: 1080, end: 1200 }, { start: 1260, end: 1300 }]), { start: 1080, end: 1200 });
+  assert.equal(bigSlot([]), null);
+});
+
+test('pickOne: one suggestion, alternating non-phone and phone-free, rotating with turn', function () {
+  var wishes = [
+    { id: 'walk', name: '散歩', min: 20, kind: 'move', phoneFree: true, prompt: '20分散歩に行きませんか' },
+    { id: 'boki', name: '簿記', min: 30, kind: 'study', phoneFree: false }
+  ];
+  var o = { slot: { start: 1080, end: 1200 }, wishes: wishes, books: [], last: {}, seed: 's' };
+  var t0 = pickOne(Object.assign({ turn: 0 }, o)), t1 = pickOne(Object.assign({ turn: 1 }, o)), t2 = pickOne(Object.assign({ turn: 2 }, o));
+  assert.equal(t0.text, '簿記を30分やりませんか');
+  assert.equal(t1.text, '20分散歩に行きませんか');
+  assert.equal(t2.text, t0.text);
+  assert.equal(pickOne(Object.assign({}, o, { wishes: [], turn: 0 })), null);
 });
