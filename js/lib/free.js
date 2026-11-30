@@ -1,4 +1,9 @@
 /* 空き時間(分)の計算と、家事の仮置き。純粋関数 */
+import { toMin } from './date.js';
+import { catMap, isBand } from './cats.js';
+import { getDay, planItems, actualItems, goalFor } from './plan.js';
+import { sleepFor, clockOf } from './sleep.js';
+
 export function freeSlots(items, dayStart, dayEnd, opt) {
   opt = opt || {};
   var minLen = opt.minLen == null ? 15 : opt.minLen;
@@ -33,4 +38,15 @@ export function placeChores(chores, slots) {
     }
     return null;
   });
+}
+
+// 今日の空き時間。起床は記録があればその時刻、無ければ目標。帯(always)の予定では切らない
+export function todayFreeSlots(o) {
+  var cm = catMap(o.settings), day = getDay(o.days, o.date), g = goalFor(o.settings, o.date);
+  var sl = sleepFor(o.days, o.date);
+  var dayStart = sl && sl.wake ? clockOf(sl.wake) : toMin(g.wake);
+  var dayEnd = toMin(g.bed);
+  if (dayEnd <= dayStart || dayEnd < 720) dayEnd += 1440;
+  var busy = planItems(o.settings, day).concat(actualItems(day)).filter(function (i) { return !isBand(cm, i.cat); });
+  return freeSlots(busy, dayStart, dayEnd, { from: o.now == null ? null : o.now });
 }

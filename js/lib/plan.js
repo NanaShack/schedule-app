@@ -40,7 +40,7 @@ export function planItems(settings, day) {
     var mn = +(o.min || r.min) || 30;
     items.push({ key: 'r:' + r.id, src: 'routine', id: r.id, title: r.title || '', cat: r.cat || 'life', start: toMin(st), end: toMin(st) + mn });
   });
-  day.events.forEach(function (e) { if (!e.allDay && e.start) items.push({ key: 'e:' + e.id, src: 'event', id: e.id, title: e.title, cat: e.cat, start: toMin(e.start), end: Math.max(toMin(e.end || e.start), toMin(e.start) + 15) }); });
+  day.events.forEach(function (e) { if (!e.allDay && e.start) items.push({ key: 'e:' + e.id, src: 'event', id: e.id, title: e.title, cat: e.cat, start: toMin(e.start), end: e.end && toMin(e.end) < toMin(e.start) ? toMin(e.end) + 1440 : Math.max(toMin(e.end || e.start), toMin(e.start) + 15) }); });
   day.tasks.forEach(function (t) { if (t.start) items.push({ key: 't:' + t.id, src: 'task', id: t.id, title: t.title, cat: t.cat, start: toMin(t.start), end: toMin(t.end) || toMin(t.start) + (t.min || 30), done: t.done }); });
   items.forEach(function (it) { if (it.end <= it.start) it.end += 1440; });
   return items.sort(function (a, b) { return a.start - b.start; });

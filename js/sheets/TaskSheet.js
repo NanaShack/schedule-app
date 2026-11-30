@@ -1,7 +1,7 @@
 import { toMin, hm, hm2, jpDate, uid, todayStr, nowMin } from '../lib/date.js';
-import { catMap, isBand } from '../lib/cats.js';
-import { getDay, planItems, actualItems, findConflicts, goalFor } from '../lib/plan.js';
-import { freeSlots, placeChores } from '../lib/free.js';
+import { catMap } from '../lib/cats.js';
+import { getDay, planItems, findConflicts } from '../lib/plan.js';
+import { todayFreeSlots, placeChores } from '../lib/free.js';
 import { completeTaskAt, taskMinutes } from '../lib/tasks.js';
 import { ART, Sheet, Seg, Switch, CatChips, ConflictNote } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
@@ -31,10 +31,7 @@ export function TaskSheet(props) {
   // 家事：空き時間の先頭へ選んだ順に仮置き。置けないものは start(19:00) から10分あけて並べる
   var plan = [];
   if (kind === 'chore' && !editing) {
-    var gl = goalFor(settings, props.date), dayS = toMin(gl.wake), dayE = toMin(gl.bed);
-    if (dayE <= dayS || dayE < 720) dayE += 1440;
-    var occupied = planItems(settings, day).concat(actualItems(day)).filter(function (o) { return !isBand(cm, o.cat); });
-    var slots = freeSlots(occupied, dayS, dayE, { from: props.date === todayStr() ? nowMin() : null });
+    var slots = todayFreeSlots({ settings: settings, days: props.days, date: props.date, now: props.date === todayStr() ? nowMin() : null });
     var placed = touched[0] ? picked[0].map(function () { return null; }) : placeChores(picked[0], slots);
     var cursor = toMin(start[0]), usedFallback = false;
     picked[0].forEach(function (p, i) {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freeSlots, placeChores } from '../js/lib/free.js';
+import { freeSlots, placeChores, todayFreeSlots } from '../js/lib/free.js';
+import { fillSettings, emptyDay } from '../js/lib/settings.js';
 
 var items = [{ start: 480, end: 600 }, { start: 550, end: 700 }, { start: 1000, end: 1010 }];
 test('freeSlots merges overlaps', function () {
@@ -17,4 +18,37 @@ test('placeChores', function () {
   assert.deepEqual(placeChores([{ min: 45 }, { min: 20 }], slots), [{ start: 1200, end: 1245 }, { start: 1080, end: 1100 }]);
   assert.deepEqual(slots, [{ start: 1080, end: 1110 }, { start: 1200, end: 1300 }]);
   assert.deepEqual(placeChores([{ min: 200 }], slots), [null]);
+});
+
+var SUN = '2026-11-29';
+function mk(events, sleeps) {
+  var settings = fillSettings({});
+  settings.goal.holiday = { wake: '08:00', bed: '00:00' };
+  settings.routines = { weekday: [], holiday: [] };
+  var day = emptyDay(SUN);
+  day.events = events || [];
+  if (sleeps) day.sleeps = sleeps;
+  var days = {}; days[SUN] = day;
+  return { settings: settings, days: days, date: SUN, now: null };
+}
+var stream = { id: 'a', title: '配信予定', cat: 'stream', start: '21:00', end: '23:00' };
+var outing = { id: 'b', title: '外出', cat: 'outing', start: '12:00', end: '13:00' };
+test('todayFreeSlots: band does not cut, outing does', function () {
+  assert.deepEqual(todayFreeSlots(mk([stream, outing])), [{ start: 480, end: 720 }, { start: 780, end: 1440 }]);
+});
+test('todayFreeSlots: event crossing midnight trims the end', function () {
+  var late = { id: 'c', title: '夜', cat: 'outing', start: '23:30', end: '00:30' };
+  assert.deepEqual(todayFreeSlots(mk([stream, outing, late])), [{ start: 480, end: 720 }, { start: 780, end: 1410 }]);
+});
+test('todayFreeSlots: wake record starts the day', function () {
+  var o = mk([stream, outing], [{ id: 's', bed: new Date(2026, 10, 29, 1, 0).getTime(), wake: new Date(2026, 10, 29, 9, 10).getTime() }]);
+  assert.deepEqual(todayFreeSlots(o)[0], { start: 550, end: 720 });
+});
+test('todayFreeSlots: now trims the start', function () {
+  var o = mk([stream, outing]); o.now = 600;
+  assert.deepEqual(todayFreeSlots(o)[0], { start: 600, end: 720 });
+});
+test('todayFreeSlots: overlapping events do not duplicate', function () {
+  var o = mk([outing, { id: 'd', title: '重なり', cat: 'outing', start: '12:30', end: '14:00' }]);
+  assert.deepEqual(todayFreeSlots(o), [{ start: 480, end: 720 }, { start: 840, end: 1440 }]);
 });
