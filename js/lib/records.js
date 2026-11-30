@@ -15,3 +15,6 @@ export function autoTodos(settings, o) {
   if (at.steps) out.push({ id: 'auto:steps', title: '歩数を入れる', done: hasSteps(o.day), auto: true });
   return out;
 }
+
+/* 今日の日付のものだけ使う(日付またぎで古い値を今日として扱わない) */
+export function okikaeFor(okikae, date) { return okikae && okikae.date === date ? okikae : null; }

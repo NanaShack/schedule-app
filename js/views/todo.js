@@ -3,8 +3,8 @@ import { catMap, colorOf, catName } from '../lib/cats.js';
 import { getDay, taskStats } from '../lib/plan.js';
 import { checkTask, uncheckTask } from '../lib/tasks.js';
 import { clockOf, avg } from '../lib/sleep.js';
-import { autoTodos } from '../lib/records.js';
-import { I, ART, AutoRow, Seg, Gear, DateNav, Ring } from '../ui/common.js';
+import { autoTodos, okikaeFor } from '../lib/records.js';
+import { I, ART, AutoRow, openAuto, Seg, Gear, DateNav, Ring } from '../ui/common.js';
 import { Shopping } from './shopping.js';
 const { html, useState } = window.htmPreact;
 
@@ -58,8 +58,7 @@ export function Todo(props) {
   }
   var chores = day.tasks.filter(function (t) { return t.kind === 'chore'; }).sort(function (a, b) { return (a.start || '99') < (b.start || '99') ? -1 : 1; });
   var todos = day.tasks.filter(function (t) { return t.kind !== 'chore'; }).sort(function (a, b) { return (a.start || '99') < (b.start || '99') ? -1 : 1; });
-  var autos = date === todayStr() ? autoTodos(settings, { day: day, okikae: s.okikae }) : [];
-  function openAuto(a) { if (a.id === 'auto:weight') location.href = 'okikae/'; else props.onDiet(); }
+  var autos = date === todayStr() ? autoTodos(settings, { day: day, okikae: okikaeFor(s.okikae, date) }) : [];
   var body;
   if (props.sub === 'shop') { /* 下で作る */ }
   else if (props.sub === 'plan') {
@@ -72,7 +71,7 @@ export function Todo(props) {
       <span class="section-title">家事</span>
       <div class="stack">${chores.length ? chores.map(row) : html`<div class="card"><div class="empty">${ART.washer}<span>右下の＋から、家事リストを選んで追加できます。</span></div></div>`}</div>
       <span class="section-title">ToDo</span>
-      <div class="stack">${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${openAuto} />`; })}${todos.length ? todos.map(row) : !autos.length && html`<div class="card"><div class="empty"><span>ToDoはありません。</span></div></div>`}</div>
+      <div class="stack">${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props.onDiet); }} />`; })}${todos.length ? todos.map(row) : !autos.length && html`<div class="card"><div class="empty"><span>ToDoはありません。</span></div></div>`}</div>
       <div class="between" style="margin-top:4px"><span class="section-title" style="margin:0">いつかやる（日付なし）</span>
         <button class="btn small ghost" style="padding:4px 12px" onClick=${function () { props.openInbox(date, null); }}>＋ 追加</button></div>
       <div class="stack">${openInbox.length ? openInbox.map(inboxRow) : html`<div class="card"><div class="empty"><span>日付を決めずに「どこかでやる」ことを入れておけます。</span></div></div>`}</div>

@@ -37,9 +37,14 @@ function watchOkikae(uid, setState) {
     date = d;
     setState(function (s) { return Object.assign({}, s, { okikae: null }); });
     off = fbDb.collection('users').doc(uid).collection('okikae').doc('d-' + d).onSnapshot(function (snap) {
+      if (snap.metadata && snap.metadata.fromCache && !snap.exists) return; /* キャッシュに無いだけかもしれない */
       var w = snap.exists ? okikaeWeight(snap.data()) : null;
       setState(function (s) { return Object.assign({}, s, { okikae: { date: d, weight: w } }); });
-    }, function () { /* 読めないときは null のまま(「まだ」と言わない) */ });
+    }, function () {
+      /* 読めないときは null(「まだ」と言わない)。次の sub() で読み直す */
+      if (off) { off(); off = null; }
+      setState(function (s) { return Object.assign({}, s, { okikae: null }); });
+    });
   }
   function onVis() { if (document.visibilityState === 'visible') sub(); }
   document.addEventListener('visibilitychange', onVis);

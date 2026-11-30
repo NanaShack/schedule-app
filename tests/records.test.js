@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { missingRecords, autoTodos } from '../js/lib/records.js';
+import { missingRecords, autoTodos, okikaeFor } from '../js/lib/records.js';
 
 test('missingRecords lists unrecorded weight and steps', function () {
   assert.deepEqual(missingRecords({ day: { steps: null }, okikae: { weight: null } }), ['体重', '歩数']);
@@ -23,4 +23,10 @@ test('autoTodos respects settings and unreadable okikae', function () {
   assert.deepEqual(r, []);
   r = autoTodos({ autoTodos: { weight: true, steps: true } }, { day: { steps: 5 }, okikae: null });
   assert.deepEqual(r.map(function (x) { return x.id; }), ['auto:steps']);
+});
+test('okikaeFor ignores another date', function () {
+  var o = { date: '2026-11-29', weight: 60 };
+  assert.equal(okikaeFor(o, '2026-11-29'), o);
+  assert.equal(okikaeFor(o, '2026-11-30'), null);
+  assert.equal(okikaeFor(null, '2026-11-30'), null);
 });
