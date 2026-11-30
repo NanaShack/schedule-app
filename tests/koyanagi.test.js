@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { koyanagiEventsFor, slotTypeName, calendarEvents, SLOT_TYPES } from '../js/lib/koyanagi.js';
+import { koyanagiEventsFor, slotTypeName, calendarEvents, SLOT_TYPES, slotText } from '../js/lib/koyanagi.js';
 
 function mk(status) {
   return [{ id: 'k1', name: 'にじさんじ○○杯', status: status || 'confirmed', memo: '', link: '', slots: [
@@ -71,4 +71,18 @@ test('calendarEvents: confirmed main first, hides other koyanagi slots, keeps no
   ]);
   var r = calendarEvents(normal.concat(ky));
   assert.deepEqual(r.map(function (e) { return e.title; }), ['A杯(大会)', '買い物', '歯医者']);
+});
+
+test('slot note (内容) shows in the title and in the list text', function () {
+  var items = [{ id: 'e', name: 'にじさんじ○○杯', status: 'confirmed', slots: [
+    { id: 'a', type: 'announce', date: '2026-12-10', start: '21:00', channel: '運営チャンネル', note: 'LOLチーム発表' },
+    { id: 'b', type: 'announce', date: '2026-12-11', note: 'ルール説明' },
+    { id: 'c', type: 'tournament', date: '2026-12-20', start: '19:00', note: '本戦' },
+    { id: 'd', type: 'scrim', date: '2026-12-14', note: '  ' }
+  ] }];
+  assert.equal(koyanagiEventsFor('2026-12-10', items)[0].title, 'にじさんじ○○杯(告知・LOLチーム発表・運営チャンネル)');
+  assert.equal(koyanagiEventsFor('2026-12-11', items)[0].title, 'にじさんじ○○杯(告知・ルール説明)');
+  assert.equal(koyanagiEventsFor('2026-12-20', items)[0].title, 'にじさんじ○○杯(大会・本戦)');
+  assert.equal(koyanagiEventsFor('2026-12-14', items)[0].title, 'にじさんじ○○杯(スクリム)');
+  assert.equal(slotText(items[0].slots[0]), '12/10(木) 21:00〜 LOLチーム発表 運営チャンネル');
 });

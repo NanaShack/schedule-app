@@ -15,7 +15,8 @@ export function koyanagiEventsFor(date, items) {
     (ev.slots || []).forEach(function (sl) {
       if (!sl || sl.date !== date) return;
       var name = ev.name || '(名前なし)';
-      var title = name + '(' + slotTypeName(sl.type) + (sl.type === 'announce' && sl.channel ? '・' + sl.channel : '') + ')';
+      var note = String(sl.note || '').trim(); /* 内容(例:LOLチーム発表) */
+      var title = name + '(' + slotTypeName(sl.type) + (note ? '・' + note : '') + (sl.type === 'announce' && sl.channel ? '・' + sl.channel : '') + ')';
       var start = NO_TIME_TYPES.indexOf(sl.type) !== -1 ? null : sl.start || null; /* スクリムは時間なし */
       var end = start ? sl.end || null : null;
       var isMain = MAIN_TYPES.indexOf(sl.type) !== -1;
@@ -34,7 +35,7 @@ export function sortKoyanagi(items) {
 }
 export function slotText(sl) {
   var d = parse(sl.date);
-  return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')' + (sl.start && NO_TIME_TYPES.indexOf(sl.type) === -1 ? ' ' + sl.start + (sl.end ? '〜' + sl.end : '〜') : '') + (sl.type === 'announce' && sl.channel ? ' ' + sl.channel : '');
+  return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')' + (sl.start && NO_TIME_TYPES.indexOf(sl.type) === -1 ? ' ' + sl.start + (sl.end ? '〜' + sl.end : '〜') : '') + (String(sl.note || '').trim() ? ' ' + String(sl.note).trim() : '') + (sl.type === 'announce' && sl.channel ? ' ' + sl.channel : '');
 }
 
 /* マンスリーのカレンダーのマス用:出場決定の本番を先頭に。小柳のそれ以外(スクリム・告知・出場しそう)はマスには出さない(日付の一覧には出る) */

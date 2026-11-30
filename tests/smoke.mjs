@@ -286,11 +286,18 @@ try {
     if (await page.$('#ky-s1')) fail('scrim slot shows time inputs');
     if ((await page.$$eval('#ky-t0 option', os => os.map(o => o.textContent))).includes('リハーサル')) fail('リハーサル still offered');
     await page.fill('#ky-d1', '2026-11-28');
+    // 告知には内容を書ける(例:LOLチーム発表)
+    await page.click('button:has-text("＋ 日時を追加")');
+    await page.selectOption('#ky-t2', 'announce');
+    await page.fill('#ky-d2', '2026-11-30');
+    await page.fill('#ky-n2', 'LOLチーム発表');
     await page.click('.sheet button:text-is("保存"), [role=dialog] button:text-is("保存")');
+    await page.waitForSelector('text=LOLチーム発表');
     await page.click('button:text-is("予定")');
     const cell = 'button.cell[aria-label^="11月30日"]';
     await page.waitForSelector(cell + ' .ev:has-text("★○○ライブ(ライブ)")');
     if ((await page.textContent(cell)).includes('にじさんじ○○杯')) fail('maybe tournament shown in calendar cell');
+    await page.waitForSelector('text=○○ライブ(告知・LOLチーム発表)'); // その日の一覧に内容つきで出る
   }
   // 考えごと: 貼り付けて取り込む → やることへ → GitHub 同期(api.github.com は偽の応答)
   {

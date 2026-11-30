@@ -13,13 +13,14 @@ export function KoyanagiSheet(props) {
   var del = useState(false);
   var q = v.name.trim();
   function setSlot(i, k, val) { var s = v.slots.map(function (x, j) { return j === i ? Object.assign({}, x, (function () { var o = {}; o[k] = val; return o; })()) : x; }); set('slots', s); }
-  function addSlot() { set('slots', v.slots.concat([{ id: uid(), type: 'tournament', date: props.date || '', start: '', end: '', channel: '' }])); }
+  function addSlot() { set('slots', v.slots.concat([{ id: uid(), type: 'tournament', date: props.date || '', start: '', end: '', channel: '', note: '' }])); }
   function removeSlot(i) { set('slots', v.slots.filter(function (x, j) { return j !== i; })); }
   function save() {
     if (!q) return;
     var slots = v.slots.filter(function (s) { return s.date; }).map(function (s) {
       var o = { id: s.id, type: s.type, date: s.date };
       if (s.start && NO_TIME_TYPES.indexOf(s.type) === -1) { o.start = s.start; if (s.end) o.end = s.end; }
+      if (s.note && s.note.trim()) o.note = s.note.trim();
       if (s.type === 'announce' && s.channel && s.channel.trim()) o.channel = s.channel.trim();
       return o;
     });
@@ -56,6 +57,7 @@ export function KoyanagiSheet(props) {
             <input id=${'ky-e' + i} type="time" class="timein" value=${s.end || ''} onChange=${function (e) { setSlot(i, 'end', e.target.value); }} />
             <span class="muted" style="font-size:11px">時間は分かれば入れます</span>
           </div>`}
+          <label class="field" for=${'ky-n' + i}>内容<input id=${'ky-n' + i} class="input" value=${s.note || ''} onInput=${function (e) { setSlot(i, 'note', e.target.value); }} placeholder=${s.type === 'announce' ? '例：LOLチーム発表' : s.type === 'scrim' ? '例：1日目' : '例：本戦'} /></label>
           ${s.type === 'announce' && html`<label class="field" for=${'ky-c' + i}>チャンネル<input id=${'ky-c' + i} class="input" value=${s.channel || ''} onInput=${function (e) { setSlot(i, 'channel', e.target.value); }} placeholder="例：運営チャンネル" /></label>`}
         </div>`;
       })}
