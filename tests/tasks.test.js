@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyDay } from '../js/lib/settings.js';
-import { taskMinutes, checkTask, uncheckTask, completeTaskAt } from '../js/lib/tasks.js';
+import { taskMinutes, checkTask, uncheckTask, completeTaskAt, todayTaskList } from '../js/lib/tasks.js';
 
 function dayWith(tasks) { var d = emptyDay('2026-11-30'); d.tasks = tasks; return d; }
 var chore = { id: 'c1', kind: 'chore', title: '洗濯', cat: 'house', min: 30, start: null, end: null, done: false, doneAt: null };
@@ -68,4 +68,17 @@ test('completeTaskAt on untimed todo with start+end writes an actual', function 
   assert.equal(d.actuals.length, 1);
   assert.equal(d.actuals[0].start, '10:00');
   assert.equal(d.actuals[0].end, '10:30');
+});
+
+test('todayTaskList: undone first (timed by start, then untimed), done last', function () {
+  var tasks = [
+    { id: 'a', kind: 'todo', title: '書類', start: null, done: false },
+    { id: 'b', kind: 'chore', title: '洗濯', start: '19:00', end: '19:45', done: false },
+    { id: 'c', kind: 'chore', title: '皿洗い', start: '07:30', end: '07:45', done: true, doneAt: 2 },
+    { id: 'd', kind: 'todo', title: '電話', start: '12:00', end: '12:15', done: false },
+    { id: 'e', kind: 'chore', title: 'ゴミ出し', start: null, done: true, doneAt: 1 }
+  ];
+  assert.deepEqual(todayTaskList(tasks).map(function (t) { return t.id; }), ['d', 'b', 'a', 'e', 'c']);
+  assert.deepEqual(todayTaskList([]), []);
+  assert.deepEqual(todayTaskList(undefined), []);
 });

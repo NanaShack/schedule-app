@@ -86,6 +86,17 @@ try {
   await page.click('button[aria-pressed="true"][aria-label$="を未完了に戻す"]');
   await page.click('.seg button:has-text("実績")');
   if ((await page.textContent('body')).includes('→ 実際')) fail('uncheck left actual');
+  // 時間の入った家事もホームの「やること」に出て、そこでチェックできる
+  await page.click('nav.nav button:has-text("ホーム")');
+  {
+    const row = '.card:has(.h2:text-is("やること")) .item:has-text("洗濯")';
+    await page.waitForSelector(row);
+    if (!(await page.textContent(row)).includes('家事・')) fail('home やること row lacks 家事・time');
+    await page.click(row + ' button.box');
+    await page.waitForSelector(row + '.done');
+    await page.click(row + ' button.box');
+    await page.waitForSelector(row + ':not(.done)');
+  }
   // 通勤と毎日の型(2026-11-30 は月曜)
   await page.click('button[aria-label="設定"]');
   await page.waitForSelector('text=毎日の型');

@@ -2,7 +2,7 @@ import { DOW, pad, hm2, parse, addDays, todayStr, toMin, hm, signed, jpDate, now
 import { fillShopping } from '../lib/settings.js';
 import { catMap, colorOf, catName, inkFor, isBand } from '../lib/cats.js';
 import { getDay, goalFor, planItems, commuteMode, workApplies } from '../lib/plan.js';
-import { checkTask, uncheckTask } from '../lib/tasks.js';
+import { checkTask, uncheckTask, todayTaskList } from '../lib/tasks.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
 import { todayFreeSlots } from '../lib/free.js';
 import { suggestFor } from '../lib/suggest.js';
@@ -30,7 +30,7 @@ export function Home(props) {
   var showDay = Object.assign({}, day, { events: day.events.concat(koyanagiEventsFor(t, s.koyanagi)) }); /* 表示だけ。保存には使わない */
   var allDay = showDay.events.filter(function (e) { return e.allDay; });
   var items = planItems(settings, showDay);
-  var todos = day.tasks.filter(function (x) { return !x.start && !x.done; });
+  var todos = todayTaskList(day.tasks); /* 家事も今日のToDoも全部(時間の入ったものは流れにも出る) */
   var shopLeft = fillShopping(s.shopping).items.filter(function (x) { return !x.done; }).length;
   var yd = s.days[addDays(t, -1)], ySteps = yd && typeof yd.steps === 'number' ? yd.steps : null;
   var inboxLeft = (s.inbox || []).filter(function (x) { return !x.done; }).length;
@@ -129,11 +129,13 @@ export function Home(props) {
       ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props); }} />`; })}
       ${todos.length ? todos.map(function (x) {
         var color = colorOf(cm, x.cat);
-        return html`<div class="item" style=${'--c:' + color}>
-          <button class="box" style="padding:0" aria-label=${x.title + 'を完了にする'} aria-pressed="false" onClick=${function () { toggleTask(x); }}></button>
-          <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(t, x); }}><span class="title">${x.title}</span></button>
+        var when = x.start ? x.start + (x.end ? '–' + x.end : '') : '時間なし';
+        var sub = x.done ? '完了' + (x.doneAt ? ' ' + hm(clockOf(x.doneAt)) : '') : (x.kind === 'chore' ? '家事・' : '') + when;
+        return html`<div class=${'item' + (x.done ? ' done' : '')} style=${'--c:' + color}>
+          <button class=${'box' + (x.done ? ' on' : '')} style="padding:0" aria-label=${x.title + (x.done ? 'を未完了に戻す' : 'を完了にする')} aria-pressed=${String(!!x.done)} onClick=${function () { toggleTask(x); }}>${x.done ? '✓' : ''}</button>
+          <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(t, x); }}><span class="title">${x.title}</span><span class="sub">${sub}</span></button>
         </div>`;
-      }) : !autos.length && html`<span class="muted" style="font-size:12px">時間の決まっていないやることはありません。</span>`}
+      }) : !autos.length && html`<span class="muted" style="font-size:12px">今日のやることはありません。ToDoの＋から家事やToDoを追加できます。</span>`}
       ${counts.length > 0 && html`<button class="muted" style="border:none;background:none;padding:0;text-align:left;font-size:11px" onClick=${props.onTodo}>${counts.join('・')}</button>`}
     </div>
     ${wishes.length > 0 && html`<div class="card">

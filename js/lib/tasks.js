@@ -46,3 +46,15 @@ export function uncheckTask(day, taskId) {
   d.actuals = d.actuals.filter(function (a) { return a.link !== 't:' + taskId; });
   return d;
 }
+
+/* ホームの「やること」の並び:まだのもの(時間のあるものを開始順 → 時間なし)、終わったものは最後(終えた順) */
+export function todayTaskList(tasks) {
+  var list = (tasks || []).slice();
+  function rank(t) { return t.done ? 2 : t.start ? 0 : 1; }
+  return list.sort(function (a, b) {
+    var r = rank(a) - rank(b); if (r) return r;
+    if (!a.done && a.start && b.start) return a.start < b.start ? -1 : a.start > b.start ? 1 : 0;
+    if (a.done) return (a.doneAt || 0) - (b.doneAt || 0);
+    return 0;
+  });
+}
