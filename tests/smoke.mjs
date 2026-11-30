@@ -58,6 +58,15 @@ try {
     await page.click('button.card:has-text("歩数")');
     await page.waitForSelector('text=61.2');
     await page.click('nav.nav button:has-text("ホーム")');
+    // ヘルスのまとめ:体重・歩数・睡眠時間の推移が並び、入れた値が平均に出る
+    await page.click('button:has-text("ヘルス(体重・歩数・睡眠時間の推移)")');
+    for (const t of ['体重の推移', '歩数の推移', '睡眠時間の推移']) await page.waitForSelector('text=' + t);
+    const body = await page.textContent('body');
+    if (!body.includes('61.2kg')) fail('summary lacks weight average 61.2kg');
+    if (!body.includes('4,321歩')) fail('summary lacks steps average 4,321歩');
+    for (const m of ['月', '年', '週']) await page.click('.seg[aria-label="期間"] button:text-is("' + m + '")');
+    await page.click('button[aria-label="前へ"]');
+    await page.click('nav.nav button:has-text("ホーム")');
   }
   for (const n of want) {
     await page.click('nav.nav button:has-text("' + n + '")');

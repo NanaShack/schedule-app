@@ -156,6 +156,7 @@ export function Home(props) {
         <span class="num" style="font-size:16px;font-weight:600">${typeof day.steps === 'number' ? day.steps.toLocaleString('ja-JP') : '--'}<span style="font-size:11px">歩</span></span>
       </button>
     </div>
+    <button class="btn sub" style="text-align:left;display:flex;justify-content:space-between;align-items:center" onClick=${props.onHealth}><span>ヘルス(体重・歩数・睡眠時間の推移)</span><span style="color:var(--accent);font-weight:700">›</span></button>
     <${SleepButtons} store=${props.store} toast=${props.toast} openSleep=${props.openSleep} />
     ${next && html`<div class="stack">
       <span class="label" style="font-size:13px">次の予定</span>

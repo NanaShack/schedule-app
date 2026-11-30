@@ -34,7 +34,7 @@ function App() {
   var viewS = useState(null), view = viewS[0]; // 'settings' | 'sleep'
   var dateS = useState(todayStr());
   var monthSel = useState(todayStr());
-  var subs = useState({ monthly: pref.monthly || 'plan', time: pref.time || 'plan', todo: pref.todo || 'plan', health: pref.health || 'diet' });
+  var subs = useState({ monthly: pref.monthly || 'plan', time: pref.time || 'plan', todo: pref.todo || 'plan', health: pref.health && pref.health !== 'diet' ? pref.health : 'summary' });
   var sheet = useState(null);
   var noteS = useState(null); // 考えごとタブで開くノートのパス
   var toastS = useState(null);
@@ -61,7 +61,8 @@ function App() {
     store: store, toast: toast,
     onGear: function () { viewS[1]('settings'); },
     onSleep: function () { setSub('health', 'sleep'); go('health'); },
-    onDiet: function () { setSub('health', 'diet'); go('health'); },
+    onDiet: function () { setSub('health', 'record'); go('health'); },
+    onHealth: function () { setSub('health', 'summary'); go('health'); },
     onEditEvent: function (date, ev) { if (ev && ev.ky) sheet[1]({ type: 'koyanagi', id: ev.ky.eventId }); else sheet[1]({ type: 'event', date: date, event: ev }); },
     openKoyanagi: function (id, date) { sheet[1]({ type: 'koyanagi', id: id || null, date: date || null }); },
     onNewEvent: function (date) { sheet[1]({ type: 'event', date: date, event: null }); },
