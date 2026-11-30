@@ -120,18 +120,18 @@ export function Settings(props) {
 
     <span class="section-title">通勤</span>
     <div class="card">
-      ${[['car', '車'], ['train', '電車']].map(function (m) {
+      ${[['car', '車'], ['train', '電車・徒歩']].map(function (m) {
         return html`<div class="row" style="flex-wrap:wrap;gap:8px">
-          <span style="font-size:13px;font-weight:700;width:36px">${m[1]}</span>
-          ${[['go', '行き'], ['back', '帰り']].map(function (w) {
+          <span style="font-size:13px;font-weight:700;width:84px">${m[1]}</span>
+          ${(m[0] === 'train' ? [['go', '行き(電車)'], ['back', '帰り(徒歩)']] : [['go', '行き'], ['back', '帰り']]).map(function (w) {
             var id = 'cm-' + m[0] + '-' + w[0];
             return html`<label for=${id} style="font-size:13px;color:var(--fg-2)">${w[1]}</label>
               <input id=${id} type="number" min="0" step="5" class="input" style="width:76px" value=${String(settings.commute[m[0]][w[0]])} onChange=${function (e) { var n = Math.max(0, Math.round(+e.target.value) || 0); upd(function (st) { st.commute[m[0]][w[0]] = n; return st; }); }} /><span class="muted" style="font-size:12px">分</span>`;
           })}
         </div>`;
       })}
-      <${Seg} label="ふだんの通勤" value=${settings.commute.default} onChange=${function (v) { upd(function (st) { st.commute.default = v; return st; }); }} options=${[['car', 'ふだんは車'], ['train', 'ふだんは電車']]} />
-      <span class="muted" style="font-size:12px;line-height:1.6">仕事がある日の時間割に、仕事の前後の通勤が入ります。日ごとの車・電車は、時間割で通勤をタップすると変えられます。</span>
+      <${Seg} label="ふだんの通勤" value=${settings.commute.default} onChange=${function (v) { upd(function (st) { st.commute.default = v; return st; }); }} options=${[['car', 'ふだんは車'], ['train', 'ふだんは電車・徒歩']]} />
+      <span class="muted" style="font-size:12px;line-height:1.6">仕事がある日の時間割に、仕事の前後の通勤が入ります。「電車・徒歩」は行きが電車、帰りが徒歩です。日ごとの通勤は、ホームか時間割の通勤をタップすると変えられます。</span>
     </div>
 
     <span class="section-title">毎日の型</span>

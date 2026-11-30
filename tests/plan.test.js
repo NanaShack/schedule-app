@@ -26,7 +26,8 @@ test('commute: day.commute overrides to train', function () {
   var items = planItems(mk(), d);
   assert.equal(find(items, 'c:go').start, 480); assert.equal(find(items, 'c:go').end, 540);
   assert.equal(find(items, 'c:back').start, 1080); assert.equal(find(items, 'c:back').end, 1140);
-  assert.equal(find(items, 'c:back').title, '通勤(帰り・電車)');
+  assert.equal(find(items, 'c:go').title, '通勤(行き・電車)');
+  assert.equal(find(items, 'c:back').title, '通勤(帰り・徒歩)');
 });
 test('commuteMode falls back to settings default', function () {
   var s = mk(); s.commute.default = 'train';

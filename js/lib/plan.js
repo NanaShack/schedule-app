@@ -17,17 +17,22 @@ export function commuteMode(settings, day) {
   return settings.commute && settings.commute.default === 'train' ? 'train' : 'car';
 }
 function validMin(t) { return typeof t === 'string' && /^\d{1,2}:\d{2}$/.test(t); }
+// 通勤の2通り:車で往復/行きは電車・帰りは徒歩(保存のキーは car / train のまま)
+export var COMMUTE_LABELS = {
+  car: { name: '車', go: '車', back: '車' },
+  train: { name: '電車・徒歩', go: '電車', back: '徒歩' }
+};
 export function planItems(settings, day) {
   var items = [];
   var works = workApplies(settings, day);
   if (works) {
     var ws = toMin(settings.work.start), we = toMin(settings.work.end);
     items.push({ key: 'work', src: 'work', title: '仕事', cat: 'work', start: ws, end: we });
-    var mode = commuteMode(settings, day), label = mode === 'train' ? '電車' : '車';
+    var mode = commuteMode(settings, day), lb = COMMUTE_LABELS[mode];
     var cm = (settings.commute && settings.commute[mode]) || {};
     var go = +cm.go || 0, back = +cm.back || 0;
-    if (go > 0) items.push({ key: 'c:go', src: 'commute', title: '通勤(行き・' + label + ')', cat: 'commute', start: ws - go, end: ws });
-    if (back > 0) items.push({ key: 'c:back', src: 'commute', title: '通勤(帰り・' + label + ')', cat: 'commute', start: we, end: we + back });
+    if (go > 0) items.push({ key: 'c:go', src: 'commute', title: '通勤(行き・' + lb.go + ')', cat: 'commute', start: ws - go, end: ws });
+    if (back > 0) items.push({ key: 'c:back', src: 'commute', title: '通勤(帰り・' + lb.back + ')', cat: 'commute', start: we, end: we + back });
   }
   var rt = settings.routines || {};
   var ov = day.routine || {};

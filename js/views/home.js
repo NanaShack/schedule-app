@@ -108,7 +108,7 @@ export function Home(props) {
     ${props.banner}
     ${works && html`<div class="between" style="gap:12px">
       <span style="font-size:13px;font-weight:700">今日の通勤</span>
-      <div style="width:140px"><${Seg} label="今日の通勤" value=${mode} onChange=${setCommute} options=${[['car', '車'], ['train', '電車']]} /></div>
+      <div style="width:180px"><${Seg} label="今日の通勤" value=${mode} onChange=${setCommute} options=${[['car', '車'], ['train', '電車・徒歩']]} /></div>
     </div>`}
     ${hints.length > 0 && html`<span class="muted" style="font-size:12px">${hints.join('・')}</span>`}
     ${missing.length > 0 && html`<div class="row" style="gap:6px;font-size:12px"><span class="muted">今日まだ:</span>${missing.map(function (m, i) {

@@ -101,8 +101,8 @@ try {
     await p2.goto(url);
     await p2.waitForSelector('nav.nav button');
     if (!(await p2.textContent('body')).includes('11月30日')) fail('home lacks 11月30日');
-    await p2.click('.seg[aria-label="今日の通勤"] button:has-text("電車")');
-    await p2.waitForSelector('text=通勤(帰り・電車)');
+    await p2.click('.seg[aria-label="今日の通勤"] button:has-text("電車・徒歩")');
+    await p2.waitForSelector('text=通勤(帰り・徒歩)');
     await p2.click('.seg[aria-label="今日の通勤"] button:has-text("車")');
     await p2.waitForSelector('text=通勤(帰り・車)');
     await p2.clock.runFor(120000);
