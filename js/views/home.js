@@ -62,22 +62,24 @@ export function Home(props) {
       <span class="body"><b>${it.title}</b><span>${fmtMin(it.start)}〜${fmtMin(it.end)}・${catName(cm, it.cat)}${it.done ? '・完了' : ''}</span>${evObj && html`<${TagPills} settings=${settings} ev=${evObj} />`}</span>
     </button>`;
   }
-  var wishes = Array.isArray(settings.wishes) ? settings.wishes : [];
+  var wishes = (Array.isArray(settings.wishes) ? settings.wishes : []).filter(function (w) { return w && w.name; });
   var slots = todayFreeSlots({ settings: settings, days: s.days, date: t, now: nowMin() });
   function doSuggest(slot, sg) {
     var w = sg.wishId ? wishes.filter(function (x) { return x.id === sg.wishId; })[0] : null;
     var title = w ? w.name : sg.title || sg.text;
-    var task = { id: uid(), kind: 'todo', title: title, cat: sg.cat, start: hm2(slot.start), end: hm2(slot.start + sg.min), done: false, doneAt: null };
+    var endM = Math.min(slot.start + sg.min, 1439), startM = Math.min(slot.start, endM - 1);
+    var task = { id: uid(), kind: 'todo', title: title, cat: sg.cat, start: hm2(startM), end: hm2(endM), done: false, doneAt: null };
     if (sg.wishId) task.wish = sg.wishId; else task.book = sg.bookId;
     props.store.setDay(t, function (d) { d.tasks.push(task); return d; });
     props.store.setSettings(function (st) { st.suggestLast = Object.assign({}, st.suggestLast); st.suggestLast[sg.key] = t; return st; });
     props.toast('予定に入れました');
   }
   function slotRow(slot) {
-    var sgs = suggestFor({ slot: slot, wishes: wishes, books: [], last: settings.suggestLast || {}, turn: turns[slot.start] || 0, seed: t + ':' + slot.start });
+    var sid = slot.origStart != null ? slot.origStart : slot.start; // 現在時刻で切られても変わらない識別子
+    var sgs = suggestFor({ slot: slot, wishes: wishes, books: [], last: settings.suggestLast || {}, turn: turns[sid] || 0, seed: t + ':' + sid });
     return html`<div class="stack" style="gap:6px;padding:8px 0;border-top:1px dashed var(--line-2)">
       <div class="between"><span class="row" style="gap:8px"><span class="time">${fmtMin(slot.start)}</span><b style="font-size:13px">[空き ${slot.end - slot.start}分]</b></span>
-        ${sgs.length > 0 && html`<button class="btn small ghost" style="padding:4px 12px" onClick=${function () { var n = Object.assign({}, turns); n[slot.start] = (turns[slot.start] || 0) + 1; turnS[1](n); }}>ほかの</button>`}</div>
+        ${sgs.length > 0 && html`<button class="btn small ghost" style="padding:4px 12px" onClick=${function () { var n = Object.assign({}, turns); n[sid] = (turns[sid] || 0) + 1; turnS[1](n); }}>ほかの</button>`}</div>
       ${sgs.map(function (sg) {
         return html`<div class="between" style="gap:8px"><span style="font-size:14px">${sg.text}</span><button class="btn small" style="padding:4px 14px" aria-label=${sg.text + ' をやる'} onClick=${function () { doSuggest(slot, sg); }}>やる</button></div>`;
       })}

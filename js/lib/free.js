@@ -22,7 +22,7 @@ export function freeSlots(items, dayStart, dayEnd, opt) {
     cur = Math.max(cur, i.end);
   });
   if (cur < dayEnd) out.push({ start: cur, end: dayEnd });
-  return out.map(function (s) { return from != null && s.start < from ? { start: from, end: s.end } : s; })
+  return out.map(function (s) { return from != null && s.start < from ? { start: from, end: s.end, origStart: s.start } : s; })
     .filter(function (s) { return s.end - s.start >= minLen && s.end > s.start; });
 }
 

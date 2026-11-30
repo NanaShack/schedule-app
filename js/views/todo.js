@@ -11,7 +11,7 @@ const { html, useState } = window.htmPreact;
 var WISH_KINDS = { study: '勉強', read: '読書', move: '体を動かす', oshi: '推し活', other: 'その他' };
 
 export function Todo(props) {
-  var wishes = Array.isArray(props.store.state.settings.wishes) ? props.store.state.settings.wishes : [];
+  var wishes = (Array.isArray(props.store.state.settings.wishes) ? props.store.state.settings.wishes : []).filter(function (w) { return w && w.name; });
   var s = props.store.state, settings = s.settings, cm = catMap(settings);
   var date = props.date, day = getDay(s.days, date);
   var st = taskStats(day);

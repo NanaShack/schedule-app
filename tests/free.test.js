@@ -11,7 +11,7 @@ test('freeSlots drops short gaps', function () {
   assert.deepEqual(freeSlots(items, 420, 1380, { minLen: 100 }), [{ start: 700, end: 1000 }, { start: 1010, end: 1380 }]);
 });
 test('freeSlots from', function () {
-  assert.deepEqual(freeSlots(items, 420, 1380, { from: 800 }), [{ start: 800, end: 1000 }, { start: 1010, end: 1380 }]);
+  assert.deepEqual(freeSlots(items, 420, 1380, { from: 800 }), [{ start: 800, end: 1000, origStart: 700 }, { start: 1010, end: 1380 }]);
 });
 test('placeChores', function () {
   var slots = [{ start: 1080, end: 1110 }, { start: 1200, end: 1300 }];
@@ -46,9 +46,15 @@ test('todayFreeSlots: wake record starts the day', function () {
 });
 test('todayFreeSlots: now trims the start', function () {
   var o = mk([stream, outing]); o.now = 600;
-  assert.deepEqual(todayFreeSlots(o)[0], { start: 600, end: 720 });
+  assert.deepEqual(todayFreeSlots(o)[0], { start: 600, end: 720, origStart: 480 });
 });
 test('todayFreeSlots: overlapping events do not duplicate', function () {
   var o = mk([outing, { id: 'd', title: '重なり', cat: 'outing', start: '12:30', end: '14:00' }]);
   assert.deepEqual(todayFreeSlots(o), [{ start: 480, end: 720 }, { start: 840, end: 1440 }]);
+});
+test('todayFreeSlots: origStart stays the same as now moves', function () {
+  var a = mk([stream, outing]); a.now = 600;
+  var b = mk([stream, outing]); b.now = 610;
+  assert.equal(todayFreeSlots(a)[0].origStart, todayFreeSlots(b)[0].origStart);
+  assert.equal(todayFreeSlots(mk([stream, outing]))[0].origStart, undefined);
 });
