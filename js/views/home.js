@@ -5,7 +5,7 @@ import { getDay, goalFor, planItems, commuteMode, workApplies } from '../lib/pla
 import { checkTask, uncheckTask, todayTaskList } from '../lib/tasks.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
 import { todayFreeSlots } from '../lib/free.js';
-import { bigSlot, pickOne } from '../lib/suggest.js';
+import { bigSlot, pickOne, remainingSlot, takenKeys } from '../lib/suggest.js';
 import { bookCandidates, bookSuggestion } from '../lib/books.js';
 import { missingRecords, autoTodos } from '../lib/records.js';
 import { koyanagiEventsFor } from '../lib/koyanagi.js';
@@ -70,14 +70,16 @@ export function Home(props) {
   /* まとまった空き時間(60分以上)がある日だけ、時間割とは分けて1つだけ誘う。やるを押したら今日はもう出さない */
   var big = bigSlot(slots);
   var bookSgs = bookCandidates(s.books || [], { includeDone: settings.bookIncludeDone }).map(function (b) { return bookSuggestion(b, 30); });
-  var tookToday = day.tasks.some(function (x) { return x.wish || x.book; });
-  var pick = big && !tookToday ? pickOne({ slot: big, wishes: wishes, books: bookSgs, last: settings.suggestLast || {}, turn: turn, seed: t + ':' + (big.origStart != null ? big.origStart : big.start) }) : null;
+  var rest = remainingSlot(big, day.tasks); /* やるにした分を引いて、まだ60分以上あれば次を出す */
+  var taken = takenKeys(day.tasks);
+  var pick = rest ? pickOne({ slot: rest, wishes: wishes, books: bookSgs, last: settings.suggestLast || {}, turn: turn, exclude: taken, seed: t + ':' + (big.origStart != null ? big.origStart : big.start) + ':' + taken.length }) : null;
   function doSuggest(sg) {
     var w = sg.wishId ? wishes.filter(function (x) { return x.id === sg.wishId; })[0] : null;
-    var task = { id: uid(), kind: 'todo', title: w ? w.name : sg.title || sg.text, cat: sg.cat, start: null, end: null, done: false, doneAt: null };
+    var task = { id: uid(), kind: 'todo', title: w ? w.name : sg.title || sg.text, cat: sg.cat, min: sg.min, start: null, end: null, done: false, doneAt: null };
     if (sg.wishId) task.wish = sg.wishId; else task.book = sg.bookId;
     props.store.setDay(t, function (d) { d.tasks.push(task); return d; });
     props.store.setSettings(function (st) { st.suggestLast = Object.assign({}, st.suggestLast); st.suggestLast[sg.key] = t; return st; });
+    turnS[1](0);
     props.toast('やることに入れました');
   }
   function durJa(m) { return m >= 60 ? Math.floor(m / 60) + '時間' + (m % 60 ? (m % 60) + '分' : '') : m + '分'; }
@@ -122,7 +124,7 @@ export function Home(props) {
     </div>
     ${pick && html`<div class="card" style="gap:8px">
       <div class="between"><span class="h2">今日のおすすめ</span><button class="btn small ghost" style="padding:4px 12px" onClick=${function () { turnS[1](turn + 1); }}>ほかの</button></div>
-      <span class="muted" style="font-size:12px">空き時間 ${fmtMin(big.start)}〜${fmtMin(big.end)}(${durJa(big.end - big.start)})</span>
+      <span class="muted" style="font-size:12px">空き時間 ${fmtMin(big.start)}〜${fmtMin(big.end)}(${taken.length ? "のこり" + durJa(rest.end - rest.start) : durJa(big.end - big.start)})</span>
       <div class="between" style="gap:8px"><span style="font-size:15px;font-weight:700">${pick.text}</span><button class="btn small" style="padding:4px 14px" aria-label=${pick.text + ' をやる'} onClick=${function () { doSuggest(pick); }}>やる</button></div>
     </div>`}
     <div class="card">

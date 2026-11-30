@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wishText, suggestFor, bigSlot, pickOne } from '../js/lib/suggest.js';
+import { wishText, suggestFor, bigSlot, pickOne, remainingSlot } from '../js/lib/suggest.js';
 import { fillSettings } from '../js/lib/settings.js';
 
 var walk = { id: 'walk', name: '散歩', min: 20, kind: 'move', phoneFree: true, prompt: '20分散歩に行きませんか' };
@@ -97,4 +97,23 @@ test('pickOne: one suggestion, alternating non-phone and phone-free, rotating wi
   assert.equal(t1.text, '20分散歩に行きませんか');
   assert.equal(t2.text, t0.text);
   assert.equal(pickOne(Object.assign({}, o, { wishes: [], turn: 0 })), null);
+});
+
+test('remainingSlot: subtracts minutes of suggestions already taken today', function () {
+  var big = { start: 1120, end: 1380 }; // 4時間20分
+  assert.deepEqual(remainingSlot(big, []), { start: 1120, end: 1380 });
+  var tasks = [{ id: 'a', wish: 'boki', min: 30, start: null }, { id: 'b', book: 'BOOK-1', min: 30, start: null }, { id: 'c', title: 'ふつうのToDo' }];
+  assert.deepEqual(remainingSlot(big, tasks), { start: 1180, end: 1380 });
+  assert.equal(remainingSlot({ start: 1080, end: 1170 }, [{ wish: 'x', min: 45 }]), null); // 残り45分 < 60分
+  assert.equal(remainingSlot(null, []), null);
+});
+
+test('pickOne skips suggestions already taken today', function () {
+  var wishes = [
+    { id: 'walk', name: '散歩', min: 20, kind: 'move', phoneFree: true, prompt: '20分散歩に行きませんか' },
+    { id: 'boki', name: '簿記', min: 30, kind: 'study', phoneFree: false }
+  ];
+  var o = { slot: { start: 1080, end: 1200 }, wishes: wishes, books: [], last: {}, seed: 's', turn: 0, exclude: ['w:boki'] };
+  assert.equal(pickOne(o).text, '20分散歩に行きませんか');
+  assert.equal(pickOne(Object.assign({}, o, { exclude: ['w:boki', 'w:walk'] })), null);
 });

@@ -224,11 +224,16 @@ try {
     const before = await p3.textContent(card);
     await p3.click('button:text-is("ほかの")');
     if ((await p3.textContent(card)) === before) fail('ほかの did not change the suggestion');
+    const first = await p3.textContent(card);
     await p3.click('button[aria-label$="をやる"]');
     await p3.waitForSelector('text=やることに入れました');
-    await p3.waitForFunction(() => !document.body.textContent.includes('今日のおすすめ')); // やったら今日はもう出さない
+    // まだ1時間以上空いているので、別のおすすめをもう1つ出す(のこり時間つき)
+    await p3.waitForFunction((f) => { const c = [...document.querySelectorAll('.card')].find(x => x.textContent.includes('今日のおすすめ')); return c && c.textContent !== f && c.textContent.includes('のこり'); }, first);
+    await p3.click('button[aria-label$="をやる"]');
+    // 候補(散歩・ストレッチ)を使い切ったら出さない
+    await p3.waitForFunction(() => !document.body.textContent.includes('今日のおすすめ'));
     const todoText = await p3.textContent('.card:has(.h2:text-is("やること"))');
-    if (!/散歩|ストレッチ/.test(todoText)) fail('やる did not add to やること ' + todoText);
+    if (!(todoText.includes('散歩') && todoText.includes('ストレッチ'))) fail('both suggestions should be in やること ' + todoText);
     await p3.click('nav.nav button:has-text("ToDo")');
     await p3.waitForSelector('text=やりたいこと（何度でも）');
     await p3.click('.between:has-text("やりたいこと（何度でも）") button:has-text("追加")');

@@ -61,7 +61,21 @@ export function bigSlot(slots) {
 
 /* 1日1つだけ出す誘い。勉強などとスマホを置く系を交互に並べ、「ほかの」(turn)で順に替わる */
 export function pickOne(o) {
-  var l = lists(o), list = [];
+  var l = lists(o), list = [], ex = o.exclude || [];
   for (var i = 0; i < Math.max(l.A.length, l.B.length); i++) { if (l.B[i]) list.push(l.B[i]); if (l.A[i]) list.push(l.A[i]); }
+  list = list.filter(function (sg) { return ex.indexOf(sg.key) === -1; }); /* 今日もう選んだものは出さない */
   return list.length ? list[(o.turn || 0) % list.length] : null;
+}
+
+/* 今日「やる」にしたおすすめ(時間なしのToDo)の分を空き時間から引く。まだ60分以上残っていれば次のおすすめを出す */
+export function remainingSlot(big, tasks) {
+  if (!big) return null;
+  var used = (tasks || []).filter(function (t) { return t && (t.wish || t.book) && !t.start; })
+    .reduce(function (a, t) { return a + (+t.min || 30); }, 0);
+  var r = { start: big.start + used, end: big.end };
+  return r.end - r.start >= BIG_SLOT_MIN ? r : null;
+}
+/* 今日もう選んだおすすめの key(w:<id> / b:<id>) */
+export function takenKeys(tasks) {
+  return (tasks || []).filter(function (t) { return t && (t.wish || t.book); }).map(function (t) { return t.wish ? 'w:' + t.wish : 'b:' + t.book; });
 }
