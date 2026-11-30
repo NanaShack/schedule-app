@@ -2,6 +2,7 @@ import { DOW, todayStr, toMin, hm, dur, uid } from '../lib/date.js';
 import { PALETTE, fillShopping } from '../lib/settings.js';
 import { FB_READY } from '../store.js';
 import { I, TagEditor, Sheet, Switch, Seg, CatChips } from '../ui/common.js';
+import * as NG from '../notes-github.js';
 import { GoalSheet } from './sleeplog.js';
 const { html, useState, useRef } = window.htmPreact;
 
@@ -15,6 +16,15 @@ export function Settings(props) {
   var rtKind = useState('weekday'), editRt = useState(null);
   var newLink = useState({ name: '', url: '' });
   var fileRef = useRef(null);
+  var ntCfg = useState(NG.loadCfg());
+  function ntSet(k, v) { var n = Object.assign({}, ntCfg[0]); n[k] = v; ntCfg[1](n); }
+  function ntSave() {
+    var c = ntCfg[0];
+    if (!c.owner.trim() || !c.repo.trim() || !c.branch.trim() || !c.token.trim()) { props.toast('ユーザー名・リポジトリ名・ブランチ・トークンを入れてください'); return; }
+    NG.saveCfg({ owner: c.owner.trim(), repo: c.repo.trim(), branch: c.branch.trim(), token: c.token.trim() });
+    props.toast('同期しています…');
+    NG.sync().then(function (r) { props.toast(r.ok ? '同期しました' : (r.error || '同期できませんでした')); });
+  }
   function upd(fn) { store.setSettings(fn); }
   var tops = settings.cats.filter(function (c) { return !c.parent; });
   function ruleText(c) {
@@ -175,6 +185,27 @@ export function Settings(props) {
     <span class="section-title">予定のタグ</span>
     <${TagEditor} settings=${settings} store=${store} toast=${props.toast} />
     <p class="muted" style="font-size:11px;margin:0">タグは重なりのルールとは関係ありません。予定に印をつけて、マンスリーで絞り込むためのものです。</p>
+
+    <span class="section-title">考えごとノートの同期</span>
+    <div class="card">
+      <label class="field" for="nt-owner">GitHub のユーザー名<input id="nt-owner" class="input" autocapitalize="off" autocomplete="off" value=${ntCfg[0].owner} onInput=${function (e) { ntSet('owner', e.target.value); }} /></label>
+      <label class="field" for="nt-repo">リポジトリ名<input id="nt-repo" class="input" autocapitalize="off" autocomplete="off" value=${ntCfg[0].repo} onInput=${function (e) { ntSet('repo', e.target.value); }} /></label>
+      <label class="field" for="nt-branch">ブランチ<input id="nt-branch" class="input" autocapitalize="off" autocomplete="off" value=${ntCfg[0].branch} onInput=${function (e) { ntSet('branch', e.target.value); }} /></label>
+      <label class="field" for="nt-token">アクセストークン（fine-grained token）<input id="nt-token" class="input" type="password" autocomplete="off" placeholder="github_pat_..." value=${ntCfg[0].token} onInput=${function (e) { ntSet('token', e.target.value); }} /></label>
+      <button class="btn" onClick=${ntSave}>保存して同期</button>
+      <details>
+        <summary style="font-weight:700;font-size:13px;cursor:pointer">設定のしかた（はじめての方）</summary>
+        <ol style="font-size:12px;line-height:1.7;color:var(--fg-2);padding-left:20px;margin:8px 0 0">
+          <li>GitHub で新しいリポジトリ <b>thinking-notes-data</b> を作る（公開範囲は <b>Private</b> がおすすめ）</li>
+          <li>GitHub の Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token</li>
+          <li>Repository access で「Only select repositories」→ 作ったリポジトリだけを選ぶ</li>
+          <li>Permissions → Repository permissions → <b>Contents を「Read and write」</b> にする</li>
+          <li>有効期限を決めて生成し、表示されたトークン（github_pat_…）を上の欄に貼って「保存して同期」</li>
+          <li>スマホでも同じ設定を入れれば、同じノートが見られます</li>
+        </ol>
+      </details>
+      <span class="muted" style="font-size:11px;line-height:1.6">トークンはこの端末のブラウザ内にだけ保存され、GitHub 以外には送信されません。データの書き出しにも入りません。共用の端末では使わないでください。</span>
+    </div>
 
     <span class="section-title">そのほか</span>
     <div class="card" style="padding:0;gap:0">

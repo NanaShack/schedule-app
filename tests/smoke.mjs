@@ -26,7 +26,7 @@ try {
   await page.goto(url);
   await page.waitForSelector('nav.nav button');
   const names = (await page.$$eval('nav.nav button', bs => bs.map(b => b.textContent.trim())));
-  const want = ['ホーム', 'マンスリー', '時間割', 'ToDo', 'ヘルス'];
+  const want = ['ホーム', 'マンスリー', '時間割', 'ToDo', '考えごと'];
   if (JSON.stringify(names) !== JSON.stringify(want)) fail('tabs ' + JSON.stringify(names));
   const d = new Date(2026, 10, 30); const today = (d.getMonth() + 1) + '月' + d.getDate() + '日';
   if (!(await page.textContent('body')).includes(today)) fail('home lacks ' + today);
@@ -75,7 +75,7 @@ try {
   await page.fill('#rt-title', '起きる・支度');
   await page.fill('#rt-start', '07:00');
   await page.fill('#rt-min', '50');
-  await page.click('button:has-text("保存")');
+  await page.click('button:text-is("保存")');
   await page.waitForSelector('text=起きる・支度');
   await page.click('button[aria-label="戻る"]');
   await page.click('nav.nav button:has-text("時間割")');
@@ -176,6 +176,63 @@ try {
     await page.waitForSelector('[aria-label^="にじさんじ○○杯(大会)"]');
     await page.click('nav.nav button:has-text("ホーム")');
     await page.waitForSelector('text=にじさんじ○○杯(大会)');
+  }
+  // 考えごと: 貼り付けて取り込む → やることへ → GitHub 同期(api.github.com は偽の応答)
+  {
+    const posted = { trees: [], commits: [], patches: 0 };
+    await page.route('https://api.github.com/**', async (route) => {
+      const req = route.request(), u = new URL(req.url()), p = u.pathname.replace('/repos/NanaShack/thinking-notes-data/', '');
+      const json = (o, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(o) });
+      if (req.method() === 'GET' && p === 'git/ref/heads/main') return json({ object: { sha: 'c1' } });
+      if (req.method() === 'GET' && p === 'git/commits/c1') return json({ tree: { sha: 't1' } });
+      if (req.method() === 'GET' && p === 'git/trees/t1') return json({ tree: [] });
+      if (req.method() === 'POST' && p === 'git/trees') { const b = req.postDataJSON(); posted.trees.push(b); return json({ sha: 't2' }); }
+      if (req.method() === 'POST' && p === 'git/commits') { posted.commits.push(req.postDataJSON()); return json({ sha: 'c2' }); }
+      if (req.method() === 'PATCH' && p === 'git/refs/heads/main') { posted.patches++; return json({}); }
+      if (req.method() === 'GET' && p === 'git/trees/t2') return json({ tree: (posted.trees[0].tree || []).map((e, i) => ({ path: e.path, type: 'blob', sha: 'sha' + i })) });
+      return json({ message: 'unexpected ' + req.method() + ' ' + p }, 500);
+    });
+    await page.click('nav.nav button:has-text("考えごと")');
+    await page.click('button:has-text("貼り付けて取り込む")');
+    await page.fill('#nt-paste', '・寒い\n\t・[ ] 暖房を比べる');
+    await page.click('.sheet button:text-is("取り込む")');
+    await page.waitForSelector('text=暖房を比べる');
+    await page.click('button:text-is("やることへ")');
+    await page.click('nav.nav button:has-text("ToDo")');
+    await page.click(".seg button:text-is(\"予定\")");
+    await page.waitForSelector('.item:has-text("暖房を比べる")');
+    await page.click('.item:has-text("暖房を比べる") button:text-is("ノートを開く")');
+    await page.waitForSelector('text=暖房を比べる');
+    // 編集: Enter で同じ深さの「- 」を続ける
+    await page.click('button:text-is("編集")');
+    await page.click('textarea[aria-label="ノートの本文"]');
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    const val = await page.inputValue('textarea[aria-label="ノートの本文"]');
+    if (!/\n  - \[ \] $/.test(val)) fail('Enter did not continue the bullet: ' + JSON.stringify(val));
+    await page.keyboard.type('追記');
+    await page.keyboard.press('Tab');
+    if (!(await page.inputValue('textarea[aria-label="ノートの本文"]')).endsWith('\n    - [ ] 追記')) fail('Tab did not indent');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    if (!(await page.inputValue('textarea[aria-label="ノートの本文"]')).endsWith('\n  - [ ] 追記\n')) fail('empty bullet + Enter did not remove bullet');
+    await page.click('button:text-is("完了")');
+    await page.waitForSelector('text=追記');
+    // 設定 → 同期
+    await page.click('button[aria-label^="同期の状態"]');
+    await page.fill('#nt-token', 'github_pat_dummy');
+    await page.click('button:text-is("保存して同期")');
+    await page.waitForFunction(() => document.body.textContent.includes('同期しました'), null, { timeout: 8000 });
+    const paths = (posted.trees[0] ? posted.trees[0].tree : []).map(e => e.path);
+    if (!paths.some(x => x.startsWith('notes/') && x.endsWith('.md'))) fail('tree POST lacks notes/: ' + JSON.stringify(paths));
+    if (!paths.includes('CLAUDE.md')) fail('tree POST lacks CLAUDE.md: ' + JSON.stringify(paths));
+    if (!posted.commits[0] || !/考えごとノート: 1件を更新/.test(posted.commits[0].message)) fail('commit message ' + JSON.stringify(posted.commits));
+    if (posted.patches !== 1) fail('ref patch count ' + posted.patches);
+    const tokenLeak = await page.evaluate(() => Object.keys(localStorage).filter(k => k !== 'thinking-notes.cfg' && (localStorage.getItem(k) || '').includes('github_pat_dummy')));
+    if (tokenLeak.length) fail('token leaked into ' + tokenLeak);
+    await page.click('nav.nav button:has-text("考えごと")');
+    await page.waitForSelector('text=同期済み');
   }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);

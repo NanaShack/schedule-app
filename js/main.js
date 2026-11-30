@@ -17,6 +17,7 @@ import { KoyanagiSheet } from './sheets/KoyanagiSheet.js';
 import { WishSheet } from './sheets/WishSheet.js';
 import { SleepLog } from './views/sleeplog.js';
 import { Health } from './views/health.js';
+import { Thinking } from './views/thinking.js';
 import { Settings } from './views/settings.js';
 import { Login } from './views/login.js';
 const { html, render, useState, useEffect, useRef } = window.htmPreact;
@@ -34,6 +35,7 @@ function App() {
   var monthSel = useState(todayStr());
   var subs = useState({ monthly: pref.monthly || 'plan', time: pref.time || 'plan', todo: pref.todo || 'plan', health: pref.health || 'diet' });
   var sheet = useState(null);
+  var noteS = useState(null); // 考えごとタブで開くノートのパス
   var toastS = useState(null);
   var toastTimer = useRef(null);
   var tickS = useState(0); // 日付またぎ用の再描画
@@ -69,6 +71,7 @@ function App() {
     openSleep: function (date, opts) { sheet[1]({ type: 'sleep', date: date, opts: opts || {} }); },
     openWork: function (date) { sheet[1]({ type: 'work', date: date }); },
     openRoutine: function (date, item) { sheet[1]({ type: 'routine', date: date, item: item }); },
+    openNote: function (path) { noteS[1](path); viewS[1](null); tabS[1]('thinking'); },
     openCommute: function (date) { sheet[1]({ type: 'commute', date: date }); }
   };
 
@@ -81,6 +84,7 @@ function App() {
   else if (tab === 'monthly') page = html`<${Monthly} ...${common} sub=${subs[0].monthly} setSub=${function (v) { setSub('monthly', v); }} selDate=${monthSel[0]} setSelDate=${monthSel[1]} onTimetable=${function (d) { dateS[1](d); setSub('time', 'plan'); go('time'); }} />`;
   else if (tab === 'time') page = html`<${Timetable} ...${common} sub=${subs[0].time} setSub=${function (v) { setSub('time', v); }} date=${dateS[0]} setDate=${dateS[1]} />`;
   else if (tab === 'health') page = html`<${Health} ...${common} sub=${subs[0].health} setSub=${function (v) { setSub('health', v); }} />`;
+  else if (tab === 'thinking') page = html`<${Thinking} ...${common} openPath=${noteS[0]} clearOpenPath=${function () { noteS[1](null); }} />`;
   else page = html`<${Todo} ...${common} sub=${subs[0].todo} setSub=${function (v) { setSub('todo', v); }} date=${dateS[0]} setDate=${dateS[1]} />`;
 
   var sh = sheet[0], close = function () { sheet[1](null); };
@@ -98,7 +102,7 @@ function App() {
     else if (sh.type === 'commute') sheetEl = html`<${CommuteSheet} settings=${s.settings} days=${s.days} date=${sh.date} store=${store} toast=${toast} onClose=${close} />`;
   }
 
-  var tabs = [['home', 'ホーム', I.home], ['monthly', 'マンスリー', I.cal], ['time', '時間割', I.clock], ['todo', 'ToDo', I.list], ['health', 'ヘルス', I.heart]];
+  var tabs = [['home', 'ホーム', I.home], ['monthly', 'マンスリー', I.cal], ['time', '時間割', I.clock], ['todo', 'ToDo', I.list], ['thinking', '考えごと', I.chat]];
   return html`<div>
     ${tab !== 'home' && !view && (banner || errBanner) && html`<div style="max-width:520px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))">${banner || errBanner}</div>`}
     ${page}

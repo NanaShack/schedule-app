@@ -1,0 +1,165 @@
+import { todayStr, uid } from '../lib/date.js';
+import { parseNote, normalizePaste, claudeRequest } from '../lib/outline.js';
+import * as NG from '../notes-github.js';
+import { I, ART, Sheet } from '../ui/common.js';
+const { html, useState, useEffect, useRef } = window.htmPreact;
+
+var PILL = { unconfigured: '未設定', syncing: '同期中', synced: '同期済み', dirty: '未同期の変更あり', error: 'エラー' };
+
+function md(at) { var d = new Date(at); return at ? (d.getMonth() + 1) + '/' + d.getDate() : ''; }
+
+/* ---------- 編集の補助(textarea) ---------- */
+function lineRange(text, a, b) {
+  var s = text.lastIndexOf('\n', a - 1) + 1;
+  var e = text.indexOf('\n', b); if (e < 0) e = text.length;
+  return [s, e];
+}
+export function editKey(text, a, b, e) {
+  // 戻り値: { text, a, b } か、何もしないとき null
+  if (e.key === 'Tab') {
+    var r = lineRange(text, a, b), lines = text.slice(r[0], r[1]).split('\n'), da = 0, db = 0;
+    var out = lines.map(function (ln, i) {
+      var d = 2, res = '  ' + ln;
+      if (e.shiftKey) { var m = /^ {1,2}/.exec(ln); d = m ? -m[0].length : 0; res = m ? ln.slice(m[0].length) : ln; }
+      if (i === 0) da = d;
+      db += d;
+      return res;
+    });
+    var na = Math.max(r[0], a + da), nb = Math.max(na, b + db);
+    return { text: text.slice(0, r[0]) + out.join('\n') + text.slice(r[1]), a: na, b: nb };
+  }
+  if (e.key === 'Enter' && !e.shiftKey && a === b) {
+    var rr = lineRange(text, a, a), line = text.slice(rr[0], rr[1]);
+    var m2 = /^(\s*)- (\[[ xX]\] )?(.*)$/.exec(line);
+    if (!m2) return null;
+    if (a < rr[0] + (m2[1].length + 2 + (m2[2] ? m2[2].length : 0))) return null; // 行頭の記号の中では普通の改行
+    if (m2[3] === '') { // 空の箇条書き + Enter → 箇条書きを外す
+      return { text: text.slice(0, rr[0]) + text.slice(rr[1]), a: rr[0], b: rr[0] };
+    }
+    var ins = '\n' + m2[1] + '- ' + (m2[2] ? '[ ] ' : '');
+    return { text: text.slice(0, a) + ins + text.slice(a), a: a + ins.length, b: a + ins.length };
+  }
+  return null;
+}
+
+function Editor(props) {
+  var ref = useRef(null), tm = useRef(null);
+  var t = useState(props.value);
+  useEffect(function () { return function () { clearTimeout(tm.current); }; }, []);
+  function change(v) { t[1](v); clearTimeout(tm.current); tm.current = setTimeout(function () { props.onSave(v); }, 400); }
+  function onKey(e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    var el = e.target, r = editKey(el.value, el.selectionStart, el.selectionEnd, e);
+    if (!r) return;
+    e.preventDefault(); el.value = r.text; el.setSelectionRange(r.a, r.b); change(r.text);
+  }
+  return html`<textarea ref=${ref} class="input" aria-label="ノートの本文" style="min-height:60vh;font-family:var(--font-num);font-size:15px;line-height:1.7;white-space:pre-wrap" value=${t[0]} onInput=${function (e) { change(e.target.value); }} onKeyDown=${onKey} onBlur=${function () { clearTimeout(tm.current); props.onSave(t[0]); }}></textarea>`;
+}
+
+/* ---------- 画面 ---------- */
+export function Thinking(props) {
+  var tick = useState(0);
+  var cur = useState(props.openPath || null); // 開いているノートのパス
+  var mode = useState('view');
+  var q = useState('');
+  var sheet = useState(null); // 'paste' | 'delete'
+  var pasteText = useState('');
+  var seen = useRef(NG.conflictSeq());
+  useEffect(function () {
+    NG.init();
+    var off = NG.subscribe(function () {
+      tick[1](function (n) { return n + 1; });
+      if (NG.conflictSeq() !== seen.current) { seen.current = NG.conflictSeq(); props.toast('競合コピーを作りました'); }
+    });
+    if (props.openPath && props.clearOpenPath) props.clearOpenPath();
+    NG.sync();
+    return off;
+  }, []);
+  var status = NG.status();
+  function pillTap() { if (status === 'unconfigured') props.onGear(); else NG.sync(); }
+  var pill = html`<button class=${'btn small sub'} style="border:1.5px solid var(--line)" aria-label=${'同期の状態: ' + PILL[status]} title=${NG.statusError()} onClick=${pillTap}>${PILL[status]}</button>`;
+
+  function newNote(text) {
+    var id = 'n-' + uid(), path = 'notes/' + id + '.md';
+    NG.putNote(path, text); cur[1](path); mode[1](text === '# 無題\n- ' ? 'edit' : 'view');
+  }
+  function importPaste() {
+    var text = pasteText[0].trim(); if (!text) return;
+    var d = new Date();
+    newNote(normalizePaste(text, '貼り付けたメモ ' + (d.getMonth() + 1) + '/' + d.getDate()));
+    pasteText[1](''); sheet[1](null); props.toast('ノートを作りました');
+  }
+
+  var text = cur[0] ? NG.getNote(cur[0]) : null;
+  if (cur[0] && text == null) { cur[1](null); }
+
+  if (cur[0] && text != null) {
+    var path = cur[0], note = parseNote(text), lines = text.split('\n');
+    var sendTodo = function (tx) {
+      props.store.setDay(todayStr(), function (d) { d.tasks.push({ id: uid(), kind: 'todo', title: tx, cat: 'other', start: null, end: null, done: false, doneAt: null, note: { path: path, text: tx } }); return d; });
+      props.toast('今日のToDoに入れました');
+    };
+    var sendWish = function (tx) {
+      props.store.setSettings(function (s) { s.wishes = (Array.isArray(s.wishes) ? s.wishes : []).concat([{ id: uid(), name: tx, min: 30, kind: 'other', phoneFree: false, note: { path: path, text: tx } }]); return s; });
+      props.toast('「やりたいこと」に入れました');
+    };
+    var toggleLine = function (i) {
+      var ls = text.split('\n');
+      ls[i] = ls[i].replace(/\[( |x|X)\]/, function (m, c) { return c === ' ' ? '[x]' : '[ ]'; });
+      NG.putNote(path, ls.join('\n'));
+    };
+    var copy = function () {
+      var p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(claudeRequest(text)) : Promise.reject();
+      p.then(function () { props.toast('Claude用の文面をコピーしました'); }, function () { props.toast('コピーできませんでした'); });
+    };
+    var body;
+    if (mode[0] === 'edit') body = html`<${Editor} key=${path} value=${text} onSave=${function (v) { NG.putNote(path, v); }} />`;
+    else {
+      var todoAt = {}; note.todos.forEach(function (t) { todoAt[t.line] = t; });
+      body = html`<div class="card" style="gap:6px">${lines.map(function (ln, i) {
+        if (ln.indexOf('# ') === 0 && i === lines.findIndex(function (x) { return x.indexOf('# ') === 0; })) return null;
+        var t = todoAt[i];
+        if (t) return html`<div class="row" style=${'gap:8px;padding-left:' + (t.depth * 16) + 'px;flex-wrap:wrap'}>
+          <button class=${'box' + (t.checked ? ' on' : '')} style="padding:0;flex:none" aria-label=${t.text + (t.checked ? 'を未完了に戻す' : 'を完了にする')} aria-pressed=${String(t.checked)} onClick=${function () { toggleLine(i); }}>${t.checked ? '✓' : ''}</button>
+          <span style=${'flex:1 1 120px;font-size:14px;overflow-wrap:anywhere' + (t.checked ? ';text-decoration:line-through;color:var(--muted)' : '')}>${t.text}</span>
+          <button class="btn small sub" onClick=${function () { sendTodo(t.text); }}>やることへ</button>
+          <button class="btn small sub" onClick=${function () { sendWish(t.text); }}>やりたいことへ</button>
+        </div>`;
+        var m = /^(\s*)[-*] (.*)$/.exec(ln);
+        if (m) return html`<div class="row" style=${'gap:8px;align-items:flex-start;padding-left:' + (Math.floor(m[1].replace(/\t/g, '  ').length / 2) * 16) + 'px'}><span class="muted" style="flex:none">•</span><span style="font-size:14px;line-height:1.6;overflow-wrap:anywhere">${m[2]}</span></div>`;
+        if (!ln.trim()) return html`<div style="height:6px"></div>`;
+        return html`<div style=${'font-size:14px;line-height:1.6;overflow-wrap:anywhere' + (/^#+ /.test(ln) ? ';font-weight:700' : '')}>${ln.replace(/^#+ /, '')}</div>`;
+      })}</div>`;
+    }
+    return html`<div class="app">
+      <div class="top"><div class="row" style="gap:4px;margin-left:-10px;min-width:0"><button class="iconbtn plain" aria-label="一覧に戻る" onClick=${function () { cur[1](null); mode[1]('view'); }}>${I.back}</button><h1 style="margin:0;font-size:18px;overflow-wrap:anywhere">${note.title || '無題'}</h1></div>${pill}</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button class="btn small ghost" onClick=${function () { mode[1](mode[0] === 'edit' ? 'view' : 'edit'); }}>${mode[0] === 'edit' ? '完了' : '編集'}</button>
+        <button class="btn small sub" onClick=${copy}>Claudeに渡す</button>
+        <button class="btn small sub" onClick=${function () { sheet[1]('delete'); }}>削除</button>
+      </div>
+      ${body}
+      ${sheet[0] === 'delete' && html`<${Sheet} title="削除" onClose=${function () { sheet[1](null); }}>
+        <h2 class="h2" style="font-size:18px">このノートを削除しますか？</h2>
+        <div class="btns"><button class="btn sub" onClick=${function () { sheet[1](null); }}>やめる</button><button class="btn danger" onClick=${function () { NG.deleteNote(path); sheet[1](null); cur[1](null); }}>削除する</button></div>
+      </${Sheet}>`}
+    </div>`;
+  }
+
+  var kw = q[0].trim().toLowerCase();
+  var notes = NG.listNotes().filter(function (n) { return !kw || n.text.toLowerCase().indexOf(kw) !== -1; });
+  return html`<div class="app">
+    <div class="top"><h1 style="margin:0;font-size:22px">考えごと</h1>${pill}</div>
+    ${status === 'unconfigured' && html`<div class="card"><span style="font-size:13px;line-height:1.6">いまはこの端末だけに保存しています。PCとスマホで共有するには、設定の「考えごとノートの同期」を入れてください。</span><button class="btn small ghost" onClick=${props.onGear}>設定を開く</button></div>`}
+    <div class="row" style="gap:8px"><button class="btn small" style="flex:1" onClick=${function () { newNote('# 無題\n- '); }}>＋ 新しいノート</button><button class="btn small sub" style="flex:1" onClick=${function () { sheet[1]('paste'); }}>貼り付けて取り込む</button></div>
+    <label class="sr" for="nt-q">ノートを探す</label><input id="nt-q" class="input" placeholder="ノートを探す" value=${q[0]} onInput=${function (e) { q[1](e.target.value); }} />
+    <div class="stack">${notes.length ? notes.map(function (n) {
+      return html`<button class="item" style="--c:var(--accent)" onClick=${function () { cur[1](n.path); mode[1]('view'); }}><span class="grow"><span class="title">${n.title}</span><span class="sub">${md(n.at)}</span></span></button>`;
+    }) : html`<div class="card"><div class="empty">${ART.notebook}<span>${kw ? '見つかりませんでした。' : '考えごとを書きとめておけます。'}</span></div></div>`}</div>
+    ${sheet[0] === 'paste' && html`<${Sheet} title="貼り付けて取り込む" onClose=${function () { sheet[1](null); }}>
+      <h2 class="h2" style="font-size:18px">貼り付けて取り込む</h2>
+      <label class="field" for="nt-paste">Claudeの返事やメモを貼ってください<textarea id="nt-paste" class="input" value=${pasteText[0]} onInput=${function (e) { pasteText[1](e.target.value); }}></textarea></label>
+      <div class="btns"><button class="btn sub" onClick=${function () { sheet[1](null); }}>やめる</button><button class="btn" onClick=${importPaste}>取り込む</button></div>
+    </${Sheet}>`}
+  </div>`;
+}

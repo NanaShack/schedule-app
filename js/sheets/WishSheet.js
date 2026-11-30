@@ -20,6 +20,7 @@ export function WishSheet(props) {
     var w = { id: item ? item.id : uid(), name: q, min: v.min, kind: v.kind, phoneFree: v.phoneFree };
     if (v.prompt.trim()) w.prompt = v.prompt.trim();
     if (v.link.trim()) w.link = v.link.trim();
+    if (item && item.note) w.note = item.note;
     props.store.setSettings(function (s) {
       var list = Array.isArray(s.wishes) ? s.wishes : [];
       s.wishes = item ? list.map(function (x) { return x.id === item.id ? w : x; }) : list.concat([w]);

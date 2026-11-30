@@ -56,6 +56,7 @@ export function Todo(props) {
     return html`<div class=${'item' + (t.done ? ' done' : '')} style=${'--c:' + color}>
       <button class=${'box' + (t.done ? ' on' : '')} style="padding:0" aria-label=${t.title + (t.done ? 'を未完了に戻す' : 'を完了にする')} aria-pressed=${String(!!t.done)} onClick=${function () { toggle(t); }}>${t.done ? '✓' : ''}</button>
       <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(date, t); }}><span class="title">${t.title}</span><span class="sub">${sub}</span></button>
+      ${t.note && t.note.path && html`<button class="btn small sub" style="flex:none" onClick=${function () { props.openNote(t.note.path); }}>ノートを開く</button>`}
       <span class="tag" style=${'--c:' + color}>${catName(cm, t.cat)}</span>
     </div>`;
   }
@@ -83,6 +84,7 @@ export function Todo(props) {
       <div class="stack">${wishes.length ? wishes.map(function (w) {
         return html`<div class="item" style="--c:var(--accent)">
           <button class="grow" style="border:none;background:none;padding:0;text-align:left" aria-label=${w.name + 'を編集'} onClick=${function () { props.openWish(w); }}><span class="title">${w.name}</span><span class="sub">${w.min}分・${(WISH_KINDS[w.kind] || 'その他') + (w.phoneFree ? '・スマホを置く' : '')}</span></button>
+          ${w.note && w.note.path && html`<button class="btn small sub" style="flex:none" onClick=${function () { props.openNote(w.note.path); }}>ノートを開く</button>`}
         </div>`;
       }) : html`<div class="card"><div class="empty"><span>空き時間に誘ってほしいことを入れておけます。</span></div></div>`}</div>
       ${doneInbox.length > 0 && html`<button style="border:none;background:none;padding:4px 0;text-align:left;font-size:12px;color:var(--accent);font-weight:700" onClick=${function () { showDone[1](!showDone[0]); }}>${showDone[0] ? '完了したものを隠す' : '完了したもの（' + doneInbox.length + '件）を表示'}</button>

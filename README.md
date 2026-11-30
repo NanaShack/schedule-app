@@ -11,9 +11,10 @@ Googleアカウントでログインすると、PCとスマホで同じデータ
 | `css/app.css` | 画面のスタイル |
 | `js/main.js` | アプリの入口（タブ・シート・お知らせ） |
 | `js/store.js` | データの保存（Firebase／この端末） |
+| `js/notes-github.js` | 考えごとノートの保存と GitHub 同期（通信あり。トークンはこの端末の中だけ。`CLAUDE.md` の中身もここ） |
 | `js/lib/` | 日付・設定・カテゴリ・予定の計算・睡眠の計算（画面に触れない関数。`node --test` で試せる） |
 | `js/ui/common.js` | 共通の画面部品（アイコン・シート・タグなど） |
-| `js/views/` | 各画面（ホーム・マンスリー・時間割・ToDo・ヘルスなど） |
+| `js/views/` | 各画面（ホーム・マンスリー・時間割・ToDo・考えごと・ヘルスなど）。ヘルスは下のメニューではなく、ホームの睡眠・歩数カードから開く |
 | `js/sheets/` | 下から出る入力シート（予定・実績・睡眠・家事など） |
 | `tests/` | `npm test`（関数のテスト）と `npm run smoke`（Playwright で開いて各タブを押す通しテスト） |
 | `firebase-config.js` | Firebase の接続設定（下の手順で値を入れる） |
@@ -52,6 +53,20 @@ Googleアカウントでログインすると、PCとスマホで同じデータ
 
 1. claude.ai 版の「設定」→「データを書き出す」でファイルを保存
 2. このアプリにログインして「設定」→「データを読み込む」でそのファイルを選ぶ
+
+## 考えごとタブと「考えごとノートの同期」
+
+下のメニューの「考えごと」で、箇条書きの入れ子でノートを書けます。`- [ ]` の行は [やることへ] で今日のToDoに、[やりたいことへ] で「やりたいこと」に送れます（送った先に「ノートを開く」が出ます）。「貼り付けて取り込む」でClaudeの返事から、「Claudeに渡す」でClaudeに続きを考えさせる文面をコピーできます。
+
+ノートは、まずこの端末に保存されます。PCとスマホで共有したり、Claude Code から読み書きしたりするには GitHub のリポジトリに同期します。
+
+1. GitHub で新しいリポジトリ `thinking-notes-data` を作る（公開範囲は **Private**）
+2. GitHub の Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token
+3. Repository access は「Only select repositories」で `thinking-notes-data` だけを選ぶ
+4. Repository permissions の **Contents** を「Read and write」にする
+5. 生成した `github_pat_…` を、アプリの「設定 → 考えごとノートの同期」に貼って「保存して同期」（スマホでも同じ設定を入れる）
+
+トークンはその端末のブラウザ内（`localStorage`）にだけ保存され、Firestore にもデータの書き出しにも入りません。リポジトリが空のときは、アプリが `CLAUDE.md`（ノートの書き方）を最初に作ります。ノートは `notes/n-<英数字>.md` です。
 
 ## 置き換えごはん帳（okikae/）
 
