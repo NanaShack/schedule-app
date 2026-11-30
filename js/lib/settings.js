@@ -32,7 +32,11 @@ export var DEFAULT_SETTINGS = {
   ],
   autoTodos: { weight: true, steps: true },
   suggestLast: {},
-  bookIncludeDone: false
+  bookIncludeDone: false,
+  wishes: [
+    { id: 'w-walk', name: '散歩', min: 20, kind: 'move', phoneFree: true, prompt: '20分散歩に行きませんか' },
+    { id: 'w-stretch', name: 'ストレッチ', min: 10, kind: 'move', phoneFree: true, prompt: 'ストレッチしませんか' }
+  ]
 };
 export var PALETTE = ['#8A93A3', '#B08A6A', '#ACAFD4', '#5A5FAA', '#6DB58A', '#EE9AC0', '#E8C55A', '#E07A7A', '#A48BD6', '#7EC8E8', '#BDB7B0', '#F0A86E'];
 export function fillShopping(v) { v = v || {}; return { items: Array.isArray(v.items) ? v.items : [], history: Array.isArray(v.history) ? v.history : [] }; }
@@ -66,6 +70,7 @@ export function fillSettings(s) {
     links: Array.isArray(s.links) ? s.links : d.links,
     autoTodos: Object.assign(d.autoTodos, at),
     suggestLast: obj(s.suggestLast),
-    bookIncludeDone: typeof s.bookIncludeDone === 'boolean' ? s.bookIncludeDone : false
+    bookIncludeDone: typeof s.bookIncludeDone === 'boolean' ? s.bookIncludeDone : false,
+    wishes: Array.isArray(s.wishes) ? s.wishes : d.wishes
   };
 }

@@ -8,7 +8,10 @@ import { I, ART, AutoRow, openAuto, Seg, Gear, DateNav, Ring } from '../ui/commo
 import { Shopping } from './shopping.js';
 const { html, useState } = window.htmPreact;
 
+var WISH_KINDS = { study: '勉強', read: '読書', move: '体を動かす', oshi: '推し活', other: 'その他' };
+
 export function Todo(props) {
+  var wishes = Array.isArray(props.store.state.settings.wishes) ? props.store.state.settings.wishes : [];
   var s = props.store.state, settings = s.settings, cm = catMap(settings);
   var date = props.date, day = getDay(s.days, date);
   var st = taskStats(day);
@@ -75,6 +78,13 @@ export function Todo(props) {
       <div class="between" style="margin-top:4px"><span class="section-title" style="margin:0">いつかやる（日付なし）</span>
         <button class="btn small ghost" style="padding:4px 12px" onClick=${function () { props.openInbox(date, null); }}>＋ 追加</button></div>
       <div class="stack">${openInbox.length ? openInbox.map(inboxRow) : html`<div class="card"><div class="empty"><span>日付を決めずに「どこかでやる」ことを入れておけます。</span></div></div>`}</div>
+      <div class="between" style="margin-top:4px"><span class="section-title" style="margin:0">やりたいこと（何度でも）</span>
+        <button class="btn small ghost" style="padding:4px 12px" onClick=${function () { props.openWish(null); }}>＋ 追加</button></div>
+      <div class="stack">${wishes.length ? wishes.map(function (w) {
+        return html`<div class="item" style="--c:var(--accent)">
+          <button class="grow" style="border:none;background:none;padding:0;text-align:left" aria-label=${w.name + 'を編集'} onClick=${function () { props.openWish(w); }}><span class="title">${w.name}</span><span class="sub">${w.min}分・${(WISH_KINDS[w.kind] || 'その他') + (w.phoneFree ? '・スマホを置く' : '')}</span></button>
+        </div>`;
+      }) : html`<div class="card"><div class="empty"><span>空き時間に誘ってほしいことを入れておけます。</span></div></div>`}</div>
       ${doneInbox.length > 0 && html`<button style="border:none;background:none;padding:4px 0;text-align:left;font-size:12px;color:var(--accent);font-weight:700" onClick=${function () { showDone[1](!showDone[0]); }}>${showDone[0] ? '完了したものを隠す' : '完了したもの（' + doneInbox.length + '件）を表示'}</button>
         ${showDone[0] && html`<div class="stack">${doneInbox.map(inboxRow)}</div>`}`}
       <p class="muted" style="font-size:11px;margin:0">チェックした時刻までの所要時間ぶんが実績に入ります。「いつかやる」は、どの日付を開いても同じリストが出ます。</p>`;

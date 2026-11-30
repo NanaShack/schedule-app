@@ -110,6 +110,34 @@ try {
     await p2.waitForFunction(() => document.body.textContent.includes('12月1日'));
     await ctx2.close();
   }
+  // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
+  {
+    const ctx3 = await browser.newContext();
+    const p3 = await ctx3.newPage();
+    await p3.clock.setFixedTime(new Date(2026, 10, 30, 7, 0, 0));
+    p3.on('pageerror', e => errors.push('pageerror3: ' + e.message));
+    await p3.route('**/gstatic.com/**', r => r.abort());
+    await p3.route('**/fonts.googleapis.com/**', r => r.abort());
+    await p3.route('**/fonts.gstatic.com/**', r => r.abort());
+    await p3.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await p3.goto(url);
+    await p3.waitForSelector('text=[空き');
+    let body3 = await p3.textContent('body');
+    if (!body3.includes('散歩に行きませんか') && !body3.includes('ストレッチしませんか')) fail('home lacks a free-slot invitation');
+    await p3.click('button:text-is("ほかの") >> nth=0');
+    await p3.click('button[aria-label$="をやる"] >> nth=0');
+    await p3.waitForSelector('text=予定に入れました');
+    await p3.waitForFunction(() => /散歩|ストレッチ/.test(document.querySelector('.evrow') ? document.body.textContent : '') && !!document.querySelector('.evrow b'));
+    const titles = await p3.$$eval('.evrow b', bs => bs.map(b => b.textContent));
+    if (!titles.some(t => t === '散歩' || t === 'ストレッチ')) fail('やる did not add a todo to the flow ' + JSON.stringify(titles));
+    await p3.click('nav.nav button:has-text("ToDo")');
+    await p3.waitForSelector('text=やりたいこと（何度でも）');
+    await p3.click('.between:has-text("やりたいこと（何度でも）") button:has-text("追加")');
+    await p3.fill('#ws-name', '簿記');
+    await p3.click('button.btn:has-text("保存")');
+    await p3.waitForSelector('button[aria-label="簿記を編集"]');
+    await ctx3.close();
+  }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');

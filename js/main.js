@@ -13,6 +13,7 @@ import { CommuteSheet } from './sheets/CommuteSheet.js';
 import { Todo } from './views/todo.js';
 import { TaskSheet } from './sheets/TaskSheet.js';
 import { InboxSheet } from './sheets/InboxSheet.js';
+import { WishSheet } from './sheets/WishSheet.js';
 import { SleepLog } from './views/sleeplog.js';
 import { Health } from './views/health.js';
 import { Settings } from './views/settings.js';
@@ -61,6 +62,7 @@ function App() {
     onNewEvent: function (date) { sheet[1]({ type: 'event', date: date, event: null }); },
     openTask: function (date, t) { sheet[1]({ type: 'task', date: date, task: t }); },
     openInbox: function (date, item) { sheet[1]({ type: 'inbox', date: date, item: item }); },
+    openWish: function (item) { sheet[1]({ type: 'wish', item: item }); },
     openActual: function (date, a, p) { sheet[1]({ type: 'actual', date: date, actual: a && a.src === 'actual' ? a : null, fromPlan: p || null }); },
     openSleep: function (date, opts) { sheet[1]({ type: 'sleep', date: date, opts: opts || {} }); },
     openWork: function (date) { sheet[1]({ type: 'work', date: date }); },
@@ -84,6 +86,7 @@ function App() {
   if (sh && s.mode !== 'loading') {
     if (sh.type === 'event') sheetEl = html`<${EventSheet} key=${'ev' + (sh.event ? sh.event.id : 'new') + sh.date} settings=${s.settings} days=${s.days} date=${sh.date} event=${sh.event} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'inbox') sheetEl = html`<${InboxSheet} key=${'ib' + (sh.item ? sh.item.id : 'new')} settings=${s.settings} date=${sh.date} item=${sh.item} store=${store} toast=${toast} onClose=${close} />`;
+    else if (sh.type === 'wish') sheetEl = html`<${WishSheet} key=${'ws' + (sh.item ? sh.item.id : 'new')} item=${sh.item} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'task') sheetEl = html`<${TaskSheet} key=${'tk' + (sh.task ? sh.task.id : 'new')} settings=${s.settings} days=${s.days} date=${sh.date} task=${sh.task} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'actual') sheetEl = html`<${ActualSheet} settings=${s.settings} date=${sh.date} actual=${sh.actual} fromPlan=${sh.fromPlan} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'sleep') sheetEl = html`<${SleepSheet} key=${'sl' + sh.date} days=${s.days} date=${sh.date} opts=${sh.opts} store=${store} toast=${toast} onClose=${close} />`;
