@@ -1,5 +1,4 @@
-import { commuteMode } from '../lib/plan.js';
-import { getDay } from '../lib/plan.js';
+import { commuteMode, getDay } from '../lib/plan.js';
 import { Sheet, Seg } from '../ui/common.js';
 const { html } = window.htmPreact;
 

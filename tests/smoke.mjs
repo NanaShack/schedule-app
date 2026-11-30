@@ -50,6 +50,11 @@ try {
   const blks = await page.$$eval('button.blk', bs => bs.map(b => b.getAttribute('aria-label') || ''));
   if (!blks.some(t => t.startsWith('起きる・支度'))) fail('routine missing ' + JSON.stringify(blks));
   if (!blks.some(t => t.startsWith('通勤(行き・車)'))) fail('commute missing ' + JSON.stringify(blks));
+  // 型の追加はキャンセルで残らない
+  await page.click('button[aria-label="設定"]');
+  await page.click('button:has-text("項目を追加")');
+  await page.click('button:has-text("キャンセル")');
+  if ((await page.textContent('body')).includes('新しい項目')) fail('cancelled routine was saved');
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');

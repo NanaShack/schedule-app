@@ -121,7 +121,7 @@ export function Settings(props) {
           <span style="flex-grow:1;font-size:14px;overflow-wrap:anywhere">${r.title}</span>
           <span class="num muted" style="font-size:12px">${r.start} / ${r.min}分</span><span class="muted">›</span></button>`;
       })}
-      <button style="border:none;border-top:1px solid var(--line-2);background:none;padding:12px 14px;text-align:left;font-weight:700;color:var(--accent);font-size:14px" onClick=${function () { var id = 'r' + uid(), k = rtKind[0]; upd(function (st) { st.routines[k].push({ id: id, title: '新しい項目', start: '07:00', min: 30, cat: 'life' }); return st; }); editRt[1]({ kind: k, id: id }); }}>＋ 項目を追加</button>
+      <button style="border:none;border-top:1px solid var(--line-2);background:none;padding:12px 14px;text-align:left;font-weight:700;color:var(--accent);font-size:14px" onClick=${function () { var id = 'r' + uid(); editRt[1]({ kind: rtKind[0], id: id, draft: { id: id, title: '', start: '07:00', min: 30, cat: 'life' } }); }}>＋ 項目を追加</button>
     </div>
     <p class="muted" style="font-size:11px;margin:0">時間割に毎日自動で入ります。その日だけ変えたいときは、時間割で項目をタップしてください。</p>
 
@@ -176,7 +176,7 @@ export function Settings(props) {
     <p class="muted" style="font-size:11px;margin:0">ダークモードは端末の設定に合わせて切り替わります。祝日は2025〜2027年に対応しています。</p>
 
     ${editCat[0] && html`<${CatSheet} settings=${settings} id=${editCat[0]} store=${store} toast=${props.toast} onClose=${function () { editCat[1](null); }} />`}
-    ${editRt[0] && html`<${RoutineSheet} settings=${settings} kind=${editRt[0].kind} id=${editRt[0].id} store=${store} toast=${props.toast} onClose=${function () { editRt[1](null); }} />`}
+    ${editRt[0] && html`<${RoutineSheet} settings=${settings} kind=${editRt[0].kind} id=${editRt[0].id} draft=${editRt[0].draft} store=${store} toast=${props.toast} onClose=${function () { editRt[1](null); }} />`}
     ${goalS[0] && html`<${GoalSheet} settings=${settings} store=${store} toast=${props.toast} onClose=${function () { goalS[1](false); }} />`}
     ${importS[0] && html`<${Sheet} title="読み込み" onClose=${function () { importS[1](null); }}>
       <h2 class="h2" style="font-size:18px">データを読み込みますか？</h2>
@@ -248,6 +248,8 @@ export function CatSheet(props) {
 export function RoutineSheet(props) {
   var settings = props.settings;
   var r = settings.routines[props.kind].find(function (x) { return x.id === props.id; });
+  var isNew = !r && !!props.draft;
+  if (isNew) r = props.draft;
   var f = useState(r ? JSON.parse(JSON.stringify(r)) : null);
   if (!r || !f[0]) return null;
   var v = f[0], set = function (k, val) { var n = Object.assign({}, v); n[k] = val; f[1](n); };
@@ -255,7 +257,7 @@ export function RoutineSheet(props) {
     var title = (v.title || '').trim();
     if (!title || !v.start) { props.toast('名前と開始時刻を入れてください'); return; }
     var item = { id: v.id, title: title, start: v.start, min: Math.max(5, +v.min || 30), cat: v.cat || 'life' };
-    props.store.setSettings(function (st) { st.routines[props.kind] = st.routines[props.kind].map(function (x) { return x.id === v.id ? item : x; }); return st; });
+    props.store.setSettings(function (st) { st.routines[props.kind] = isNew ? st.routines[props.kind].concat([item]) : st.routines[props.kind].map(function (x) { return x.id === v.id ? item : x; }); return st; });
     props.toast('保存しました'); props.onClose();
   }
   function remove() {
@@ -273,6 +275,6 @@ export function RoutineSheet(props) {
     </div>
     <div class="stack"><span class="label">カテゴリ</span><${CatChips} settings=${settings} value=${v.cat} onChange=${function (c) { set('cat', c); }} /></div>
     <div class="btns"><button class="btn sub" onClick=${props.onClose}>キャンセル</button><button class="btn" onClick=${save}>保存</button></div>
-    <button class="btn danger" onClick=${remove}>この項目を削除</button>
+    ${!isNew && html`<button class="btn danger" onClick=${remove}>この項目を削除</button>`}
   </${Sheet}>`;
 }

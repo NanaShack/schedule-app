@@ -126,6 +126,7 @@ export function Timetable(props) {
 
   function recordAsPlanned(p) {
     props.store.setDay(date, function (d) {
+      if (d.actuals.some(function (a) { return a.link === p.key; })) return d;
       d.actuals.push({ id: uid(), link: p.key, title: p.title, cat: p.cat, start: hm2(p.start), end: hm2(p.end) });
       if (p.src === 'task') d.tasks.forEach(function (t) { if (t.id === p.id) { t.done = true; t.doneAt = Date.now(); } });
       return d;
@@ -136,11 +137,22 @@ export function Timetable(props) {
     var list = pending.slice();
     props.store.setDay(date, function (d) {
       list.forEach(function (p) {
+        if (d.actuals.some(function (a) { return a.link === p.key; })) return;
         d.actuals.push({ id: uid(), link: p.key, title: p.title, cat: p.cat, start: hm2(p.start), end: hm2(p.end) });
       });
       return d;
     });
     props.toast(list.length + '件を記録しました');
+  }
+  var hiddenRoutines = [];
+  var rtList = ((workApplies(settings, day) ? settings.routines.weekday : settings.routines.holiday) || []);
+  rtList.forEach(function (r) { if (r && day.routine && day.routine[r.id] && day.routine[r.id].off) hiddenRoutines.push(r); });
+  function restoreRoutine(id) {
+    props.store.setDay(date, function (d) {
+      d.routine = Object.assign({}, d.routine);
+      d.routine[id] = Object.assign({}, d.routine[id], { off: false });
+      return d;
+    });
   }
   var sleepBlocks = sleepBlocksFor(s.days, date);
 
@@ -165,6 +177,7 @@ export function Timetable(props) {
   if (props.sub === 'plan') {
     body = html`
       ${!workApplies(settings, day) && settings.work.days.indexOf(parse(date).getDay()) !== -1 && html`<div class="banner">この日は仕事の定例予定を外しています。<button class="btn small ghost" style="margin-left:6px" onClick=${function () { props.store.setDay(date, function (d) { d.workOff = false; return d; }); }}>仕事を入れる</button></div>`}
+      ${hiddenRoutines.length > 0 && html`<div class="banner">${hiddenRoutines.map(function (h) { return html`<span style="margin-right:8px">外した型：${h.title} <button class="btn small ghost" onClick=${function () { restoreRoutine(h.id); }}>戻す</button></span>`; })}</div>`}
       <${Timeline} cm=${cm} columns=${[{ items: plan, kind: 'plan', warn: warn }]} marks=${marksPlan} now=${nm} onBlock=${onBlock} />
       <p class="muted" style="font-size:11px;margin:0">⚠ はルール上、重ならないほうがよい予定です。予定をタップすると編集できます。</p>`;
   } else if (props.sub === 'actual') {
