@@ -47,6 +47,7 @@ export function todayFreeSlots(o) {
   var dayStart = sl && sl.wake ? clockOf(sl.wake) : toMin(g.wake);
   var dayEnd = toMin(g.bed);
   if (dayEnd <= dayStart || dayEnd < 720) dayEnd += 1440;
-  var busy = planItems(o.settings, day).concat(actualItems(day)).filter(function (i) { return !isBand(cm, i.cat); });
+  /* 完了した家事の仮置きは、実績が実際の時間を持っているので埋まり扱いにしない */
+  var busy = planItems(o.settings, day).filter(function (i) { return !(i.src === 'task' && i.done); }).concat(actualItems(day)).filter(function (i) { return !isBand(cm, i.cat); });
   return freeSlots(busy, dayStart, dayEnd, { from: o.now == null ? null : o.now });
 }

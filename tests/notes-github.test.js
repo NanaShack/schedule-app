@@ -107,3 +107,16 @@ test('editor save after a remote pull is flagged once; later saves make no extra
   assert.equal(res2.conflicts.length, 0);
   assert.equal(NG.listNotes().filter((n) => n.path !== P).length, 1);
 });
+
+test('editorSave of unchanged text after a remote pull is skipped (no bogus conflict)', async () => {
+  reset(); const g = fakeGithub();
+  NG.putNote(P, '# あ\n- 1');
+  await NG.sync();
+  const ed = { base: NG.getFile(P).sha, last: '# あ\n- 1' };
+  g.serverEdit(P, '# あ\n- 1\n- remote');
+  await NG.sync();
+  assert.equal(NG.editorSave(P, '# あ\n- 1', ed), false); // 未変更の本文(onBlur)
+  const res = await NG.sync();
+  assert.equal(res.conflicts.length, 0);
+  assert.equal(NG.listNotes().filter((n) => n.path !== P).length, 0);
+});

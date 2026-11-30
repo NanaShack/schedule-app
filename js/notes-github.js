@@ -79,6 +79,7 @@ export function putNote(path, text, baseSha) {
  * 呼び出し側は同期して競合コピーを作らせ、編集画面を閉じる(base を進めて上書きすることはしない) */
 export function editorSave(path, text, ed) {
   var f = getFile(path), diverged = false;
+  if (text === ed.last) return false; // 触っていない編集画面を閉じただけ。古い本文を保存して競合コピーを作らない
   if (f && f.sha !== ed.base) {
     if (f.text === ed.last) ed.base = f.sha; // 自分の保存が push されただけ
     else diverged = true;

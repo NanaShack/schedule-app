@@ -58,3 +58,11 @@ test('todayFreeSlots: origStart stays the same as now moves', function () {
   assert.equal(todayFreeSlots(a)[0].origStart, todayFreeSlots(b)[0].origStart);
   assert.equal(todayFreeSlots(mk([stream, outing]))[0].origStart, undefined);
 });
+test('todayFreeSlots: done task plan slot is free; its actual is busy', function () {
+  var o = mk([]);
+  o.days[SUN].tasks = [{ id: 't1', title: '家事', cat: 'life', start: '20:00', end: '20:45', done: true }];
+  o.days[SUN].actuals = [{ id: 'a1', link: 't:t1', title: '家事', cat: 'life', start: '18:00', end: '18:45' }];
+  var s = todayFreeSlots(o);
+  assert.ok(s.some(function (x) { return x.start <= 1200 && x.end >= 1245; }), '20:00 free');
+  assert.ok(!s.some(function (x) { return x.start < 1125 && x.end > 1080; }), '18:00-18:45 busy');
+});

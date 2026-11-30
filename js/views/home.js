@@ -9,12 +9,12 @@ import { suggestFor } from '../lib/suggest.js';
 import { bookCandidates, bookSuggestion } from '../lib/books.js';
 import { missingRecords, autoTodos, okikaeFor } from '../lib/records.js';
 import { koyanagiEventsFor } from '../lib/koyanagi.js';
-import { ART, AutoRow, openAuto, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
+import { ART, safeUrl, AutoRow, openAuto, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
 
 function fmtMin(m) { m = ((m % 1440) + 1440) % 1440; return Math.floor(m / 60) + ':' + pad(m % 60); }
 function safeLinks(settings) {
-  return (settings.links || []).filter(function (l) { return l && l.name && /^https?:\/\//i.test(l.url || ''); });
+  return (settings.links || []).filter(function (l) { return l && l.name && safeUrl(l.url); });
 }
 
 export function Home(props) {
@@ -38,7 +38,7 @@ export function Home(props) {
   if (inboxLeft > 0) counts.push('いつかやる ' + inboxLeft + '件');
   if (shopLeft > 0) counts.push('買い物 ' + shopLeft + '件');
   var hints = [];
-  if (shopLeft > 0) hints.push('帰りに買い物があります');
+  if (works && shopLeft > 0) hints.push('帰りに買い物があります');
   if (ySteps != null && ySteps < 3000) hints.push('昨日は' + ySteps.toLocaleString('ja-JP') + '歩でした');
   var next = null;
   for (var i = 1; i <= 90 && !next; i++) {

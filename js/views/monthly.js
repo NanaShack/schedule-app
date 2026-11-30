@@ -2,7 +2,7 @@ import { DOW, ymd, parse, todayStr, toMin, isNatHoliday, jpDate } from '../lib/d
 import { catMap, colorOf, catName } from '../lib/cats.js';
 import { getDay } from '../lib/plan.js';
 import { koyanagiEventsFor, sortKoyanagi, slotText, slotTypeName } from '../lib/koyanagi.js';
-import { I, ART, TagSheet, Seg, Gear, tagsOf, TagPills } from '../ui/common.js';
+import { I, ART, safeUrl, TagSheet, Seg, Gear, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState, useEffect } = window.htmPreact;
 
 /* ---------- マンスリー ---------- */
@@ -56,10 +56,10 @@ export function Monthly(props) {
     ${sub === 'events' ? html`<div class="card">
       <div class="between"><span class="h2" style="font-size:14px">小柳イベント帳</span><span class="muted" style="font-size:12px">${kyItems.length}件</span></div>
       ${sortKoyanagi(kyItems).map(function (ev) {
-        return html`<button class="evrow" style=${'--c:#ACAFD4' + (ev.status === 'maybe' ? ';opacity:.7' : '')} onClick=${function () { props.openKoyanagi(ev.id); }}>
+        return html`<div><button class="evrow" style=${'--c:#ACAFD4' + (ev.status === 'maybe' ? ';opacity:.7' : '')} onClick=${function () { props.openKoyanagi(ev.id); }}>
           <span class="body" style="gap:2px"><span class="between" style="gap:8px"><b>${ev.name}</b><span class="chip" aria-pressed=${String(ev.status !== 'maybe')} style="pointer-events:none;font-size:11px;padding:2px 8px">${ev.status === 'maybe' ? '出場しそう' : '出場決定'}</span></span>
             ${(ev.slots || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (sl) { return html`<span>${slotTypeName(sl.type)}　${slotText(sl)}</span>`; })}</span>
-        </button>`;
+        </button>${safeUrl(ev.link) && html`<a class="btn small sub" style="text-decoration:none;margin:2px 0 6px 12px;display:inline-block" href=${ev.link} target="_blank" rel="noopener">開く</a>`}</div>`;
       })}
       ${!kyItems.length && html`<div class="empty">${ART.calendar}<span>イベントはまだありません。</span></div>`}
       <button class="btn" onClick=${function () { props.openKoyanagi(null, sel); }}>＋ イベントを追加</button>

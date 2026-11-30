@@ -168,7 +168,7 @@ export function useStore() {
   }
   function importAll(data) {
     setState(function (s) {
-      var next = Object.assign({}, s, { settings: fillSettings(data.settings), days: data.days || {}, inbox: data.inbox || [], koyanagi: Array.isArray(data.koyanagi) ? data.koyanagi : [], shopping: fillShopping(data.shopping || s.shopping) });
+      var next = Object.assign({}, s, { settings: fillSettings(data.settings), days: data.days || {}, inbox: data.inbox || [], koyanagi: Array.isArray(data.koyanagi) ? data.koyanagi : (s.koyanagi || []), shopping: fillShopping(data.shopping || s.shopping) });
       if (s.mode === 'db') {
         write('settings', next.settings);
         write('inbox', { items: next.inbox });

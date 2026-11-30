@@ -4,7 +4,7 @@ import { getDay, taskStats } from '../lib/plan.js';
 import { checkTask, uncheckTask } from '../lib/tasks.js';
 import { clockOf, avg } from '../lib/sleep.js';
 import { autoTodos, okikaeFor } from '../lib/records.js';
-import { I, ART, AutoRow, openAuto, Seg, Gear, DateNav, Ring } from '../ui/common.js';
+import { I, ART, safeUrl, AutoRow, openAuto, Seg, Gear, DateNav, Ring } from '../ui/common.js';
 import { Shopping } from './shopping.js';
 const { html, useState } = window.htmPreact;
 
@@ -84,6 +84,7 @@ export function Todo(props) {
       <div class="stack">${wishes.length ? wishes.map(function (w) {
         return html`<div class="item" style="--c:var(--accent)">
           <button class="grow" style="border:none;background:none;padding:0;text-align:left" aria-label=${w.name + 'を編集'} onClick=${function () { props.openWish(w); }}><span class="title">${w.name}</span><span class="sub">${w.min}分・${(WISH_KINDS[w.kind] || 'その他') + (w.phoneFree ? '・スマホを置く' : '')}</span></button>
+          ${safeUrl(w.link) && html`<a class="btn small sub" style="flex:none;text-decoration:none" href=${w.link} target="_blank" rel="noopener">開く</a>`}
           ${w.note && w.note.path && html`<button class="btn small sub" style="flex:none" onClick=${function () { props.openNote(w.note.path); }}>ノートを開く</button>`}
         </div>`;
       }) : html`<div class="card"><div class="empty"><span>空き時間に誘ってほしいことを入れておけます。</span></div></div>`}</div>
