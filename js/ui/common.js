@@ -95,6 +95,14 @@ export function Seg(props) {
 export function Switch(props) {
   return html`<button class="switch" role="switch" aria-checked=${String(!!props.on)} aria-label=${props.label} onClick=${function () { props.onChange(!props.on); }}></button>`;
 }
+/* 保存しない仮のToDo(体重・歩数)。チェック欄は見た目だけで、記録すると自動でつく */
+export function AutoRow(props) {
+  var a = props.a;
+  return html`<div class=${'item' + (a.done ? ' done' : '')} style="--c:var(--accent)">
+    <span class=${'box' + (a.done ? ' on' : '')} role="checkbox" aria-checked=${String(!!a.done)} aria-disabled="true" aria-label=${a.title + '(記録すると自動でつきます)'}>${a.done ? '✓' : ''}</span>
+    <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.onOpen(a); }}><span class="title">${a.title}</span><span class="sub">${a.done ? '記録ずみ' : '記録するとチェックがつきます'}</span></button>
+  </div>`;
+}
 export function Gear(props) { return html`<button class="iconbtn" aria-label="設定" onClick=${props.onClick}>${I.gear}</button>`; }
 export function DateNav(props) {
   var isToday = props.date === todayStr();

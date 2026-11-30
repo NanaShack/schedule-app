@@ -63,6 +63,13 @@ export function Settings(props) {
       <span class="muted" style="font-size:12px;line-height:1.6">選んだ曜日の時間割に自動で入ります。休みの日は、時間割で仕事をタップすると外せます。</span>
     </div>
 
+    <span class="section-title">記録のToDo</span>
+    <div class="card">
+      <div class="between"><span style="font-size:13px">体重をはかる を毎日のToDoに出す</span><${Switch} label="体重をはかる を毎日のToDoに出す" on=${settings.autoTodos.weight} onChange=${function (x) { upd(function (st) { st.autoTodos.weight = x; return st; }); }} /></div>
+      <div class="between"><span style="font-size:13px">歩数を入れる を毎日のToDoに出す</span><${Switch} label="歩数を入れる を毎日のToDoに出す" on=${settings.autoTodos.steps} onChange=${function (x) { upd(function (st) { st.autoTodos.steps = x; return st; }); }} /></div>
+      <span class="muted" style="font-size:12px;line-height:1.6">記録すると自動でチェックがつきます。体重は okikae に記録があるときだけ判定します。</span>
+    </div>
+
     <span class="section-title">睡眠の目標</span>
     <div class="card" style="padding:0;gap:0">
       ${[['weekday', '平日'], ['holiday', '休日']].map(function (k, i) {

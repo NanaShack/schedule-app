@@ -4,7 +4,8 @@ import { catMap, colorOf, catName, inkFor, isBand } from '../lib/cats.js';
 import { getDay, goalFor, planItems, commuteMode, workApplies } from '../lib/plan.js';
 import { checkTask, uncheckTask } from '../lib/tasks.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
-import { ART, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
+import { missingRecords, autoTodos } from '../lib/records.js';
+import { ART, AutoRow, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
 const { html } = window.htmPreact;
 
 function fmtMin(m) { m = ((m % 1440) + 1440) % 1440; return Math.floor(m / 60) + ':' + pad(m % 60); }
@@ -58,6 +59,9 @@ export function Home(props) {
       <span class="body"><b>${it.title}</b><span>${fmtMin(it.start)}〜${fmtMin(it.end)}・${catName(cm, it.cat)}${it.done ? '・完了' : ''}</span>${evObj && html`<${TagPills} settings=${settings} ev=${evObj} />`}</span>
     </button>`;
   }
+  var missing = missingRecords({ day: day, okikae: s.okikae });
+  var autos = autoTodos(settings, { day: day, okikae: s.okikae });
+  function openAuto(a) { if (a.id === 'auto:weight') location.href = 'okikae/'; else props.onDiet(); }
   var links = safeLinks(settings);
   return html`<div class="app">
     <div class="top">
@@ -74,7 +78,9 @@ export function Home(props) {
       <div style="width:140px"><${Seg} label="今日の通勤" value=${mode} onChange=${setCommute} options=${[['car', '車'], ['train', '電車']]} /></div>
     </div>`}
     ${hints.length > 0 && html`<span class="muted" style="font-size:12px">${hints.join('・')}</span>`}
-    ${/* Task 6: 「今日まだ」(体重・歩数)をここに入れる */ null}
+    ${missing.length > 0 && html`<div class="row" style="gap:6px;font-size:12px"><span class="muted">今日まだ:</span>${missing.map(function (m, i) {
+      return html`<span class="row" style="gap:6px">${i > 0 && html`<span class="muted">・</span>`}<button style="border:none;background:none;padding:0;font-size:12px;font-weight:700;color:var(--accent)" onClick=${function () { if (m === '体重') location.href = 'okikae/'; else props.onDiet(); }}>${m}</button></span>`;
+    })}</div>`}
     <div class="card">
       <div class="between"><span class="h2">今日の流れ</span><span class="muted" style="font-size:12px">${items.length + allDay.length}件</span></div>
       ${allDay.map(function (e) {
@@ -89,13 +95,14 @@ export function Home(props) {
     </div>
     <div class="card">
       <div class="between"><span class="h2">やること</span><button class="btn small ghost" style="padding:4px 12px" onClick=${props.onTodo}>ToDo ›</button></div>
+      ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${openAuto} />`; })}
       ${todos.length ? todos.map(function (x) {
         var color = colorOf(cm, x.cat);
         return html`<div class="item" style=${'--c:' + color}>
           <button class="box" style="padding:0" aria-label=${x.title + 'を完了にする'} aria-pressed="false" onClick=${function () { toggleTask(x); }}></button>
           <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(t, x); }}><span class="title">${x.title}</span></button>
         </div>`;
-      }) : html`<span class="muted" style="font-size:12px">時間の決まっていないやることはありません。</span>`}
+      }) : !autos.length && html`<span class="muted" style="font-size:12px">時間の決まっていないやることはありません。</span>`}
       ${counts.length > 0 && html`<button class="muted" style="border:none;background:none;padding:0;text-align:left;font-size:11px" onClick=${props.onTodo}>${counts.join('・')}</button>`}
     </div>
     ${/* Task 8: 「やりたい」リストをここに入れる */ null}
