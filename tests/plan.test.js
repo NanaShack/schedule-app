@@ -57,3 +57,17 @@ test('robust to empty routines, invalid start, missing cat', function () {
   assert.equal(find(items, 'r:x'), undefined);
   assert.equal(find(items, 'r:y').cat, 'life');
 });
+
+function evItem(start, end) {
+  var d = emptyDay('2026-11-29'); var e = { id: 'x', title: 't', cat: 'outing', start: start }; if (end) e.end = end; d.events = [e];
+  return planItems(mk(), d).filter(function (i) { return i.key === 'e:x'; })[0];
+}
+test('planItems: event crossing midnight wraps', function () {
+  var i = evItem('23:30', '00:30'); assert.equal(i.start, 1410); assert.equal(i.end, 1470);
+});
+test('planItems: event with end == start gets 15 min', function () {
+  var i = evItem('10:00', '10:00'); assert.equal(i.end, 615);
+});
+test('planItems: event without end gets 15 min', function () {
+  var i = evItem('10:00'); assert.equal(i.end, 615);
+});
