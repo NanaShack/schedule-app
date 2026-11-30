@@ -106,7 +106,7 @@ function App() {
     else if (sh.type === 'commute') sheetEl = html`<${CommuteSheet} settings=${s.settings} days=${s.days} date=${sh.date} store=${store} toast=${toast} onClose=${close} />`;
   }
 
-  var tabs = [['home', 'ホーム', I.home], ['monthly', 'マンスリー', I.cal], ['time', '時間割', I.clock], ['todo', 'ToDo', I.list], ['thinking', '考えごと', I.chat]];
+  var tabs = [['home', 'ホーム', I.home], ['monthly', 'マンスリー', I.cal], ['time', '時間割', I.clock], ['todo', 'ToDo', I.list], ['thinking', '考えごと', I.chat], ['health', 'ヘルス', I.heart]];
   return html`<div>
     ${tab !== 'home' && !view && (banner || errBanner) && html`<div style="max-width:520px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))">${banner || errBanner}</div>`}
     ${page}

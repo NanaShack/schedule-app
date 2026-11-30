@@ -26,7 +26,7 @@ try {
   await page.goto(url);
   await page.waitForSelector('nav.nav button');
   const names = (await page.$$eval('nav.nav button', bs => bs.map(b => b.textContent.trim())));
-  const want = ['ホーム', 'マンスリー', '時間割', 'ToDo', '考えごと'];
+  const want = ['ホーム', 'マンスリー', '時間割', 'ToDo', '考えごと', 'ヘルス'];
   if (JSON.stringify(names) !== JSON.stringify(want)) fail('tabs ' + JSON.stringify(names));
   const d = new Date(2026, 10, 30); const today = (d.getMonth() + 1) + '月' + d.getDate() + '日';
   if (!(await page.textContent('body')).includes(today)) fail('home lacks ' + today);
