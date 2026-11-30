@@ -55,6 +55,28 @@ try {
   await page.click('button:has-text("項目を追加")');
   await page.click('button:has-text("キャンセル")');
   if ((await page.textContent('body')).includes('新しい項目')) fail('cancelled routine was saved');
+  // ホーム: 通勤の切り替えと日付またぎ(別コンテキスト、23:59 開始)
+  {
+    const ctx2 = await browser.newContext();
+    const p2 = await ctx2.newPage();
+    await p2.clock.install({ time: new Date('2026-11-30T23:59:00') });
+    p2.on('pageerror', e => errors.push('pageerror2: ' + e.message));
+    await p2.route('**/gstatic.com/**', r => r.abort());
+    await p2.route('**/fonts.googleapis.com/**', r => r.abort());
+    await p2.route('**/fonts.gstatic.com/**', r => r.abort());
+    await p2.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await p2.goto(url);
+    await p2.waitForSelector('nav.nav button');
+    if (!(await p2.textContent('body')).includes('11月30日')) fail('home lacks 11月30日');
+    await p2.click('.seg[aria-label="今日の通勤"] button:has-text("電車")');
+    await p2.waitForSelector('text=通勤(帰り・電車)');
+    await p2.click('.seg[aria-label="今日の通勤"] button:has-text("車")');
+    await p2.waitForSelector('text=通勤(帰り・車)');
+    await p2.clock.runFor(120000);
+    await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await p2.waitForFunction(() => document.body.textContent.includes('12月1日'));
+    await ctx2.close();
+  }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');

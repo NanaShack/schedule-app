@@ -34,6 +34,14 @@ function App() {
   var sheet = useState(null);
   var toastS = useState(null);
   var toastTimer = useRef(null);
+  var tickS = useState(0); // 日付またぎ用の再描画
+  useEffect(function () {
+    function bump() { tickS[1](function (n) { return n + 1; }); }
+    function onVis() { if (document.visibilityState === 'visible') bump(); }
+    document.addEventListener('visibilitychange', onVis);
+    var iv = setInterval(bump, 60000);
+    return function () { document.removeEventListener('visibilitychange', onVis); clearInterval(iv); };
+  }, []);
   function toast(msg) { toastS[1](msg); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(function () { toastS[1](null); }, 2400); }
   useEffect(function () { writePref({ tab: tab, monthly: subs[0].monthly, time: subs[0].time, todo: subs[0].todo, health: subs[0].health }); }, [tab, subs[0]]);
   useEffect(function () { window.scrollTo(0, 0); }, [tab, view]);
