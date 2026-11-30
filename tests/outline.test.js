@@ -23,3 +23,9 @@ test('claudeRequest', function () {
   assert.ok(s.startsWith('以下は考えごとのメモです。'));
   assert.ok(s.endsWith('だけにしてください。\n\n# T\n- a'));
 });
+test('normalizePaste leaves emphasis and +1 alone', function () {
+  assert.equal(normalizePaste('# T\n**太字** のメモ\n- **太字**\n*強調*\n+1\n* a\n+ b\n・c', 'x'), '# T\n**太字** のメモ\n- **太字**\n*強調*\n+1\n- a\n- b\n- c');
+});
+test('parseNote tab depth', function () {
+  assert.equal(parseNote('\t\t- [ ] a').todos[0].depth, 2);
+});

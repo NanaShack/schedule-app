@@ -38,3 +38,14 @@ test('local deleted', function () {
   assert.equal(r.files['notes/a.md'].deleted, true);
   assert.deepEqual(r.files['notes/b.md'], { text: 'Y2', sha: 's9', dirty: false, deleted: false });
 });
+test('same edit on both sides: no conflict copy', function () {
+  var r = reconcile({ 'notes/a.md': L('same', 's1', true) }, { 'notes/a.md': { sha: 's2', text: 'same' } }, 1);
+  assert.deepEqual(r.conflicts, []);
+  assert.deepEqual(r.files['notes/a.md'], { text: 'same', sha: 's2', dirty: false, deleted: false });
+});
+test('copy title not stacked; path collision gets suffix', function () {
+  var local = { 'notes/a.md': L('# T(競合コピー)\n- m', 's1', true), 'notes/a-c9.md': L('x', null, true) };
+  var r = reconcile(local, { 'notes/a.md': { sha: 's2', text: 'r' } }, 9);
+  assert.deepEqual(r.conflicts, ['notes/a-c9-2.md']);
+  assert.equal(r.files['notes/a-c9-2.md'].text, '# T(競合コピー)\n- m');
+});

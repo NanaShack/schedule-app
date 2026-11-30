@@ -20,7 +20,12 @@
 function copyText(text) {
   var lines = String(text || '').split('\n');
   for (var i = 0; i < lines.length; i++) {
-    if (lines[i].indexOf('# ') === 0) { lines[i] = lines[i].replace(/\s+$/, '') + '(競合コピー)'; return lines.join('\n'); }
+    if (lines[i].indexOf('# ') === 0) {
+      var t = lines[i].replace(/\s+$/, '');
+      if (!/\(競合コピー\)$/.test(t)) t += '(競合コピー)';
+      lines[i] = t;
+      return lines.join('\n');
+    }
   }
   return '# 無題(競合コピー)\n' + lines.join('\n');
 }
@@ -46,8 +51,11 @@ export function reconcile(local, remote, now) {
     if (loc.sha != null && loc.sha === r.sha) continue; // リモートは変わっていない
     if (loc.deleted) { files[path] = { text: r.text, sha: r.sha, dirty: false, deleted: false }; continue; }
     if (!loc.dirty) { files[path] = { text: r.text, sha: r.sha, dirty: false, deleted: false }; continue; }
+    if (r.text !== undefined && r.text === loc.text) { files[path] = { text: r.text, sha: r.sha, dirty: false, deleted: false }; continue; } // 同じ編集
     // 両方で編集
-    var cp = 'notes/' + idOf(path) + '-c' + ts + '.md';
+    var base = 'notes/' + idOf(path) + '-c' + ts;
+    var cp = base + '.md';
+    for (var n = 2; local[cp] || remote[cp] || files[cp]; n++) cp = base + '-' + n + '.md';
     files[cp] = { text: copyText(loc.text), sha: null, dirty: true, deleted: false };
     conflicts.push(cp);
     files[path] = { text: r.text, sha: r.sha, dirty: false, deleted: false };

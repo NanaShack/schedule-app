@@ -1,6 +1,6 @@
 /* 考えごとノート(Markdown の箇条書き)の解析と、Claude とのやりとり用の文面。純粋関数のみ */
 
-var TODO_RE = /^( *)- \[( |x|X)\] ?(.*)$/;
+var TODO_RE = /^([ \t]*)- \[( |x|X)\] ?(.*)$/;
 
 export function parseNote(md) {
   var lines = String(md || '').split('\n');
@@ -11,7 +11,7 @@ export function parseNote(md) {
     var ln = lines[i].replace(/\r$/, '');
     if (!gotTitle && ln.indexOf('# ') === 0) { title = ln.slice(2).trim(); gotTitle = true; continue; }
     var m = TODO_RE.exec(ln);
-    if (m) todos.push({ line: i, text: m[3].trim(), checked: m[2] !== ' ', depth: Math.floor(m[1].length / 2) });
+    if (m) todos.push({ line: i, text: m[3].trim(), checked: m[2] !== ' ', depth: Math.floor(m[1].replace(/\t/g, '  ').length / 2) });
   }
   return { title: title, todos: todos };
 }
@@ -28,7 +28,7 @@ export function normalizePaste(text, fallbackTitle) {
   }
   lines = lines.map(function (l) {
     l = l.replace(/\t/g, '  ');
-    return l.replace(/^( *)[*・+] ?/, '$1- ');
+    return l.replace(/^( *)(?:[*+] |・ ?)/, '$1- ');
   });
   while (lines.length && lines[0] === '') lines.shift();
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
