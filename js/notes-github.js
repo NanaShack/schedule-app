@@ -26,6 +26,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 
 export function loadCfg() { return Object.assign({}, DEFAULT_CFG, lsGet(CFG_KEY) || {}); }
 export function saveCfg(cfg) { lsSet(CFG_KEY, Object.assign({}, DEFAULT_CFG, cfg)); notify(); }
+export function clearCfg() { try { localStorage.removeItem(CFG_KEY); } catch (e) { /* なし */ } st.error = ''; notify(); }
 export function isConfigured() { return !!loadCfg().token; }
 
 export function loadCache() {
@@ -62,10 +63,15 @@ export function listNotes() {
   return out;
 }
 export function getNote(path) { var f = loadCache().files[path]; return f && !f.deleted ? f.text : null; }
-export function putNote(path, text) {
+export function getFile(path) { var f = loadCache().files[path]; return f && !f.deleted ? { text: f.text, sha: f.sha == null ? null : f.sha } : null; }
+/* baseSha を渡すと「その sha の内容をもとに編集した」という意味になる。
+ * 手元の sha が先に進んでいた(同期で他の端末の編集を取り込んだ)ときは baseSha のまま保存し、次の同期で競合コピーにする */
+export function putNote(path, text, baseSha) {
   var c = loadCache(), f = c.files[path];
   if (f && f.text === text && !f.deleted) return;
-  c.files[path] = { text: text, sha: f ? f.sha : null, dirty: true, deleted: false, at: Date.now(), v: ((f && f.v) || 0) + 1 };
+  var sha = f ? f.sha : null;
+  if (baseSha !== undefined && f && !f.deleted && f.sha !== baseSha) sha = baseSha;
+  c.files[path] = { text: text, sha: sha, dirty: true, deleted: false, at: Date.now(), v: ((f && f.v) || 0) + 1 };
   saveCache(c); notify(); scheduleSync();
 }
 export function deleteNote(path) {
@@ -94,7 +100,7 @@ function utf8ToB64(s) { var bytes = new TextEncoder().encode(s), bin = ''; for (
 
 function gh(cfg, path, opts) {
   opts = opts || {};
-  return fetch('https://api.github.com/repos/' + cfg.owner + '/' + cfg.repo + '/' + path, {
+  return fetch('https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/' + path, {
     method: opts.method || 'GET', cache: 'no-store',
     headers: Object.assign({ Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opts.body ? { 'Content-Type': 'application/json' } : {}),
     body: opts.body ? JSON.stringify(opts.body) : undefined
@@ -152,6 +158,10 @@ function run(cfg) {
       for (p in c.files) if (!/^notes\/[^/]+\.md$/.test(p)) out.files[p] = c.files[p];
       Object.keys(r.files).forEach(function (path) {
         var f = r.files[path], cur = c.files[path], old = cache0.files[path];
+        if (old && !cur) { // 同期中に手元で削除された(一度も同期していなかったノート)
+          if (pushed[path] && shaMap && !f.deleted && shaMap[path]) out.files[path] = { text: f.text, sha: shaMap[path], dirty: false, deleted: true, at: old.at || 0, v: (old.v || 0) + 1 }; // push で作られたので、次の同期で削除する
+          return;
+        }
         var edited = cur && old && cur.v !== old.v; // 同期中に手元で編集された
         var sha = pushed[path] && shaMap ? (shaMap[path] || f.sha) : f.sha;
         if (f.deleted && pushed[path]) { if (edited) out.files[path] = Object.assign({}, cur, { sha: null }); return; }
@@ -162,7 +172,11 @@ function run(cfg) {
         out.files[path] = { text: f.text, sha: sha, dirty: dirty, deleted: f.deleted, at: at, v: (cur && cur.v) || (old && old.v) || 0 };
       });
       // 同期中に新しくできたノートは残す
-      for (p in c.files) if (/^notes\/[^/]+\.md$/.test(p) && !r.files[p] && !cache0.files[p]) out.files[p] = c.files[p];
+      for (p in c.files) if (/^notes\/[^/]+\.md$/.test(p) && !r.files[p]) {
+        var cu = c.files[p], ol = cache0.files[p];
+        if (!ol) out.files[p] = cu;
+        else if (cu.v !== ol.v && !cu.deleted) out.files[p] = Object.assign({}, cu, { sha: null, dirty: true }); // 他の端末で消されたが、同期中に編集した → 新規として残す
+      }
       saveCache(out);
       return { ok: true, conflicts: r.conflicts, updated: changes.length };
     };

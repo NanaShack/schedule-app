@@ -193,6 +193,7 @@ export function Settings(props) {
       <label class="field" for="nt-branch">ブランチ<input id="nt-branch" class="input" autocapitalize="off" autocomplete="off" value=${ntCfg[0].branch} onInput=${function (e) { ntSet('branch', e.target.value); }} /></label>
       <label class="field" for="nt-token">アクセストークン（fine-grained token）<input id="nt-token" class="input" type="password" autocomplete="off" placeholder="github_pat_..." value=${ntCfg[0].token} onInput=${function (e) { ntSet('token', e.target.value); }} /></label>
       <button class="btn" onClick=${ntSave}>保存して同期</button>
+      ${NG.isConfigured() && html`<button class="btn sub" onClick=${function () { NG.clearCfg(); ntCfg[1](NG.loadCfg()); props.toast('同期をやめました。ノートはこの端末に残っています'); }}>同期をやめる</button>`}
       <details>
         <summary style="font-weight:700;font-size:13px;cursor:pointer">設定のしかた（はじめての方）</summary>
         <ol style="font-size:12px;line-height:1.7;color:var(--fg-2);padding-left:20px;margin:8px 0 0">

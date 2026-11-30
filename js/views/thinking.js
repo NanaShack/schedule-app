@@ -44,16 +44,24 @@ export function editKey(text, a, b, e) {
 
 function Editor(props) {
   var ref = useRef(null), tm = useRef(null);
+  var f0 = NG.getFile(props.path);
+  var base = useRef(f0 ? f0.sha : null), last = useRef(props.value);
+  function save(v) {
+    var f = NG.getFile(props.path);
+    // 同期でこの端末の保存内容がそのまま push されただけなら、土台の sha を進める。他の端末の編集を取り込んだ場合は進めない(競合コピーになる)
+    if (f && f.sha !== base.current && f.text === last.current) base.current = f.sha;
+    NG.putNote(props.path, v, base.current); last.current = v;
+  }
   var t = useState(props.value);
   useEffect(function () { return function () { clearTimeout(tm.current); }; }, []);
-  function change(v) { t[1](v); clearTimeout(tm.current); tm.current = setTimeout(function () { props.onSave(v); }, 400); }
+  function change(v) { t[1](v); clearTimeout(tm.current); tm.current = setTimeout(function () { save(v); }, 400); }
   function onKey(e) {
     if (e.isComposing || e.keyCode === 229) return;
     var el = e.target, r = editKey(el.value, el.selectionStart, el.selectionEnd, e);
     if (!r) return;
     e.preventDefault(); el.value = r.text; el.setSelectionRange(r.a, r.b); change(r.text);
   }
-  return html`<textarea ref=${ref} class="input" aria-label="ノートの本文" style="min-height:60vh;font-family:var(--font-num);font-size:15px;line-height:1.7;white-space:pre-wrap" value=${t[0]} onInput=${function (e) { change(e.target.value); }} onKeyDown=${onKey} onBlur=${function () { clearTimeout(tm.current); props.onSave(t[0]); }}></textarea>`;
+  return html`<textarea ref=${ref} class="input" aria-label="ノートの本文" style="min-height:60vh;font-family:var(--font-num);font-size:15px;line-height:1.7;white-space:pre-wrap" value=${t[0]} onInput=${function (e) { change(e.target.value); }} onKeyDown=${onKey} onBlur=${function () { clearTimeout(tm.current); save(t[0]); }}></textarea>`;
 }
 
 /* ---------- 画面 ---------- */
@@ -113,7 +121,7 @@ export function Thinking(props) {
       p.then(function () { props.toast('Claude用の文面をコピーしました'); }, function () { props.toast('コピーできませんでした'); });
     };
     var body;
-    if (mode[0] === 'edit') body = html`<${Editor} key=${path} value=${text} onSave=${function (v) { NG.putNote(path, v); }} />`;
+    if (mode[0] === 'edit') body = html`<${Editor} key=${path} path=${path} value=${text} />`;
     else {
       var todoAt = {}; note.todos.forEach(function (t) { todoAt[t.line] = t; });
       body = html`<div class="card" style="gap:6px">${lines.map(function (ln, i) {
