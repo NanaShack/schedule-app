@@ -1,5 +1,6 @@
 import { DOW, pad, hm2, parse, addDays, todayStr, toMin, hm, signed, jpDate, nowMin, uid, clamp } from '../lib/date.js';
 import { fillShopping } from '../lib/settings.js';
+import { shoppingHint } from '../lib/shopping.js';
 import { catMap, colorOf, catName, inkFor, isBand } from '../lib/cats.js';
 import { getDay, goalFor, planItems, commuteMode, workApplies } from '../lib/plan.js';
 import { checkTask, uncheckTask, todayTaskList } from '../lib/tasks.js';
@@ -38,7 +39,7 @@ export function Home(props) {
   if (inboxLeft > 0) counts.push('いつかやる ' + inboxLeft + '件');
   if (shopLeft > 0) counts.push('買い物 ' + shopLeft + '件');
   var hints = [];
-  if (works && shopLeft > 0) hints.push('帰りに買い物があります');
+  var shopHint = shoppingHint(s.shopping, works); /* 急ぎの印がついた買い物が残っているときだけ */
   if (ySteps != null && ySteps < 3000) hints.push('昨日は' + ySteps.toLocaleString('ja-JP') + '歩でした');
   var next = null;
   for (var i = 1; i <= 90 && !next; i++) {
@@ -107,6 +108,7 @@ export function Home(props) {
       <span style="font-size:13px;font-weight:700">今日の通勤</span>
       <div style="width:180px"><${Seg} label="今日の通勤" value=${mode} onChange=${setCommute} options=${[['car', '車'], ['train', '電車・徒歩']]} /></div>
     </div>`}
+    ${shopHint && html`<button style="border:none;background:none;padding:0;text-align:left;font-size:13px;font-weight:700;color:var(--bad)" onClick=${props.onShopping}>🛒 ${shopHint} ›</button>`}
     ${hints.length > 0 && html`<span class="muted" style="font-size:12px">${hints.join('・')}</span>`}
     ${missing.length > 0 && html`<div class="row" style="gap:6px;font-size:12px"><span class="muted">今日まだ:</span>${missing.map(function (m, i) {
       return html`<span class="row" style="gap:6px">${i > 0 && html`<span class="muted">・</span>`}<button style="border:none;background:none;padding:0;font-size:12px;font-weight:700;color:var(--accent)" onClick=${function () { props.openRecord(m === '体重' ? 'weight' : 'steps'); }}>${m}</button></span>`;

@@ -65,6 +65,7 @@ function App() {
     onSleep: function () { setSub('health', 'sleep'); go('health'); },
     onDiet: function () { setSub('health', 'record'); go('health'); },
     onHealth: function () { setSub('health', 'summary'); go('health'); },
+    onShopping: function () { setSub('todo', 'shop'); go('todo'); },
     onEditEvent: function (date, ev) { if (ev && ev.ky) sheet[1]({ type: 'koyanagi', id: ev.ky.eventId }); else sheet[1]({ type: 'event', date: date, event: ev }); },
     openKoyanagi: function (id, date) { sheet[1]({ type: 'koyanagi', id: id || null, date: date || null }); },
     onNewEvent: function (date) { sheet[1]({ type: 'event', date: date, event: null }); },

@@ -209,6 +209,41 @@ try {
     if (!f || f.text !== '# 11月30日（月）\n- 寒い\n- 散歩したい\n- 灯油を買う') fail('day note text ' + JSON.stringify(f && f.text));
     await ctxJ.close();
   }
+  // 買い物リスト:急ぎの印をつけたものが残っているときだけホームに「買い物があります」(別コンテキスト、月曜=仕事の日)
+  {
+    const ctxS = await browser.newContext();
+    const ps = await ctxS.newPage();
+    await ps.clock.setFixedTime(new Date(2026, 10, 30, 8, 0, 0));
+    ps.on('pageerror', e => errors.push('pageerrorS: ' + e.message));
+    await ps.route('**/gstatic.com/**', r => r.abort());
+    await ps.route('**/fonts.googleapis.com/**', r => r.abort());
+    await ps.route('**/fonts.gstatic.com/**', r => r.abort());
+    await ps.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await ps.goto(url);
+    await ps.click('nav.nav button:has-text("ToDo")');
+    await ps.click('.seg button:has-text("買い物")');
+    await ps.fill('#shop-name', '洗剤');
+    await ps.click('button:text-is("追加")');
+    await ps.click('nav.nav button:has-text("ホーム")');
+    await ps.waitForSelector('text=今日の流れ');
+    if ((await ps.textContent('body')).includes('買い物があります')) fail('non-urgent item triggered the hint');
+    await ps.click('nav.nav button:has-text("ToDo")');
+    await ps.click('.seg button:has-text("買い物")');
+    await ps.fill('#shop-name', '牛乳');
+    await ps.check('#shop-urgent');
+    await ps.click('button:text-is("追加")');
+    const firstItem = await ps.textContent('.item >> nth=0');
+    if (!firstItem.includes('牛乳')) fail('urgent item should be listed first, got ' + firstItem);
+    await ps.click('nav.nav button:has-text("ホーム")');
+    await ps.waitForSelector('text=帰りに買い物があります(牛乳)');
+    await ps.click('button:has-text("帰りに買い物があります")'); // 押すと買い物リストへ
+    await ps.waitForSelector('#shop-name');
+    await ps.click('button[aria-label="牛乳の急ぎを外す"]');
+    await ps.click('nav.nav button:has-text("ホーム")');
+    await ps.waitForSelector('text=今日の流れ');
+    if ((await ps.textContent('body')).includes('買い物があります')) fail('hint remained after unmarking urgent');
+    await ctxS.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();
