@@ -4,6 +4,7 @@ import { toMin, hm2, uid, ymd } from './date.js';
 export function taskMinutes(task) {
   if (task.kind === 'chore') return task.min || 30;
   if (task.start && task.end) { var m = toMin(task.end) - toMin(task.start); if (m <= 0) m += 1440; return m; }
+  if (+task.min > 0) return +task.min; /* 時間なしでも目安の分があるもの(毎日のやること・おすすめ) */
   return null;
 }
 
@@ -70,4 +71,18 @@ export function todayTaskList(tasks) {
     if (a.done) return (a.doneAt || 0) - (b.doneAt || 0);
     return 0;
   });
+}
+
+/* 毎日のやること(設定の dailyTasks。最初は夕飯)を、その日のやることに1回だけ入れる。
+ * id は daily-<id> と決まっているので2台で入れても重ならない。その日だけ消したものは day.dailyOff に覚えて入れ直さない */
+export function applyDailyTasks(settings, day) {
+  var d = copyDay(day);
+  var off = Array.isArray(d.dailyOff) ? d.dailyOff : [];
+  ((settings && settings.dailyTasks) || []).forEach(function (x) {
+    if (!x || !x.id || !x.title || off.indexOf(x.id) !== -1) return;
+    var id = 'daily-' + x.id;
+    if (d.tasks.some(function (t) { return t.id === id; })) return;
+    d.tasks.push({ id: id, kind: 'todo', daily: x.id, title: x.title, cat: x.cat || 'life', min: +x.min || 30, start: null, end: null, done: false, doneAt: null });
+  });
+  return d;
 }

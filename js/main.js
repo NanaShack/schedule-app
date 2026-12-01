@@ -2,6 +2,7 @@ import { todayStr, nowMin, addDays } from './lib/date.js';
 import { getDay } from './lib/plan.js';
 import { lateReminder } from './lib/records.js';
 import { applyAutoActuals } from './lib/autoactuals.js';
+import { applyDailyTasks } from './lib/tasks.js';
 import { useStore } from './store.js';
 import { I, ART } from './ui/common.js';
 import { Home } from './views/home.js';
@@ -55,6 +56,9 @@ function App() {
     var st = store.state;
     if (st.mode !== 'db' && st.mode !== 'local') return;
     var t = todayStr();
+    /* 毎日のやること(夕飯など)を今日のやることに入れる */
+    var today = getDay(st.days, t);
+    if (applyDailyTasks(st.settings, today).tasks.length !== (today.tasks || []).length) store.setDay(t, function (d) { return applyDailyTasks(st.settings, d); });
     [[t, nowMin()], [addDays(t, -1), null]].forEach(function (p) {
       var cur = getDay(st.days, p[0]);
       if (applyAutoActuals(st.settings, cur, p[1]).actuals.length === (cur.actuals || []).length) return;

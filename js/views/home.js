@@ -64,7 +64,7 @@ export function Home(props) {
   function taskRow(x, date) {
     var color = colorOf(cm, x.cat);
     var when = x.start ? x.start + (x.end ? '–' + x.end : '') : '時間なし';
-    var sub = x.done ? '完了' + (x.doneAt ? ' ' + hm(clockOf(x.doneAt)) : '') : (x.kind === 'chore' ? '家事・' : '') + when;
+    var sub = x.done ? '完了' + (x.doneAt ? ' ' + hm(clockOf(x.doneAt)) : '') : x.daily && !x.start ? '毎日・' + (x.min || 30) + '分' : (x.kind === 'chore' ? '家事・' : '') + when;
     return html`<div class=${'item' + (x.done ? ' done' : '')} style=${'--c:' + color}>
       <button class=${'box' + (x.done ? ' on' : '')} style="padding:0" aria-label=${x.title + (x.done ? 'を未完了に戻す' : 'を完了にする')} aria-pressed=${String(!!x.done)} onClick=${function () { toggleTask(x, date); }}>${x.done ? '✓' : ''}</button>
       <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(date, x); }}><span class="title">${x.title}</span><span class="sub">${sub}</span></button>

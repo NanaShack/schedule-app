@@ -136,6 +136,21 @@ export function Settings(props) {
       <span class="muted" style="font-size:12px;line-height:1.6">仕事がある日の時間割に、仕事の前後の通勤が入ります。「電車・徒歩」は行きが電車、帰りが徒歩です。日ごとの通勤は、ホームか時間割の通勤をタップすると変えられます。</span>
     </div>
 
+    <span class="section-title">毎日のやること</span>
+    <div class="card" style="gap:8px">
+      ${(settings.dailyTasks || []).map(function (x, i) {
+        return html`<div class="row" style="gap:6px">
+          <label class="sr" for=${'dt-t' + i}>名前</label>
+          <input id=${'dt-t' + i} class="input" style="flex:1;min-width:0" value=${x.title} onChange=${function (e) { var v = e.target.value.trim(); if (!v) return; upd(function (st) { st.dailyTasks[i].title = v; return st; }); }} />
+          <label class="sr" for=${'dt-m' + i}>かかる時間(分)</label>
+          <input id=${'dt-m' + i} type="number" min="5" step="5" class="input" style="width:70px" value=${String(x.min || 30)} onChange=${function (e) { var n = Math.max(5, Math.round(+e.target.value) || 30); upd(function (st) { st.dailyTasks[i].min = n; return st; }); }} /><span class="muted" style="font-size:12px">分</span>
+          <button class="stepper" aria-label=${x.title + 'を毎日のやることから外す'} onClick=${function () { upd(function (st) { st.dailyTasks.splice(i, 1); return st; }); }}>×</button>
+        </div>`;
+      })}
+      <button class="btn small ghost" onClick=${function () { upd(function (st) { st.dailyTasks = (st.dailyTasks || []).concat([{ id: uid(), title: '新しいやること', min: 30, cat: 'life' }]); return st; }); }}>＋ 追加</button>
+      <span class="muted" style="font-size:12px;line-height:1.6">ここに入れたものは、毎日「やること」に出ます。チェックすると、チェックした時刻からかかる時間ぶんさかのぼって実績に入ります。その日だけいらないときは、やることから開いて削除してください。</span>
+    </div>
+
     <span class="section-title">毎日の型</span>
     <div class="card" style="padding:0;gap:0">
       <div style="padding:10px 12px"><${Seg} label="型の種類" value=${rtKind[0]} onChange=${rtKind[1]} options=${[['weekday', '平日（仕事がある日）'], ['holiday', '休日']]} /></div>

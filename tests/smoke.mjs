@@ -301,6 +301,35 @@ try {
     if (JSON.stringify(await autos()) !== JSON.stringify(['c:back', 'work'])) fail('evening auto actuals ' + JSON.stringify(await autos()));
     await ctxA.close();
   }
+  // 毎日のやること(夕飯):毎日やることに出て、チェックで実績に入る。その日だけ消すと入れ直さない(別コンテキスト)
+  {
+    const ctxD = await browser.newContext();
+    const pd = await ctxD.newPage();
+    await pd.clock.install({ time: new Date(2026, 10, 30, 19, 40, 0) });
+    pd.on('pageerror', e => errors.push('pageerrorD: ' + e.message));
+    await pd.route('**/gstatic.com/**', r => r.abort());
+    await pd.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pd.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pd.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await pd.goto(url);
+    const row = '.card:has(.h2:text-is("やること")) .item:has-text("夕飯")';
+    await pd.waitForSelector(row);
+    if (!(await pd.textContent(row)).includes('毎日・30分')) fail('夕飯 row lacks 毎日・30分');
+    await pd.click('button[aria-label="夕飯を完了にする"]');
+    await pd.waitForSelector('button[aria-label="夕飯を未完了に戻す"]');
+    const day = await pd.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-11-30']);
+    const din = day.actuals.filter(a => a.title === '夕飯')[0];
+    if (!din || din.start !== '19:10' || din.end !== '19:40') fail('夕飯 actual ' + JSON.stringify(day.actuals));
+    if (day.tasks.filter(t => t.daily === 'dinner').length !== 1) fail('夕飯 should be added once');
+    // この日だけ外す
+    await pd.click('button[aria-label="夕飯を未完了に戻す"]');
+    await pd.click(row + ' button.grow');
+    await pd.click('button.btn.danger:text-is("削除")');
+    await pd.click('button:has-text("本当に削除する")');
+    await pd.clock.runFor(2 * 60 * 1000);
+    if (await pd.$(row)) fail('removed 夕飯 came back the same day');
+    await ctxD.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();

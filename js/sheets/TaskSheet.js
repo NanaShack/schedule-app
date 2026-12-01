@@ -99,8 +99,12 @@ export function TaskSheet(props) {
     props.toast('完了にしました'); props.onClose();
   }
   function remove() {
-    props.store.setDay(props.date, function (d) { d.tasks = d.tasks.filter(function (t) { return t.id !== editing.id; }); d.actuals = d.actuals.filter(function (a) { return a.link !== 't:' + editing.id; }); return d; });
-    props.toast('削除しました'); props.onClose();
+    props.store.setDay(props.date, function (d) {
+      d.tasks = d.tasks.filter(function (t) { return t.id !== editing.id; }); d.actuals = d.actuals.filter(function (a) { return a.link !== 't:' + editing.id; });
+      if (editing.daily) d.dailyOff = (Array.isArray(d.dailyOff) ? d.dailyOff : []).concat([editing.daily]); /* 毎日のやることはこの日だけ外す */
+      return d;
+    });
+    props.toast(editing.daily ? 'この日の「' + editing.title + '」を外しました' : '削除しました'); props.onClose();
   }
   var canSave = editing ? true : kind === 'chore' ? picked[0].length > 0 : !!todo[0].title.trim();
 

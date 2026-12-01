@@ -46,8 +46,8 @@ export function Todo(props) {
   }
   function postpone(t) {
     var next = addDays(date, 1);
-    props.store.setDay(date, function (d) { d.tasks = d.tasks.filter(function (x) { return x.id !== t.id; }); return d; });
-    props.store.setDay(next, function (d) { d.tasks.push(Object.assign({}, t, { id: uid(), start: null, end: null, done: false, doneAt: null })); return d; });
+    props.store.setDay(date, function (d) { d.tasks = d.tasks.filter(function (x) { return x.id !== t.id; }); if (t.daily) d.dailyOff = (Array.isArray(d.dailyOff) ? d.dailyOff : []).concat([t.daily]); return d; });
+    if (!t.daily) props.store.setDay(next, function (d) { d.tasks.push(Object.assign({}, t, { id: uid(), start: null, end: null, done: false, doneAt: null })); return d; }); /* 毎日のやることは明日の分が別に入る */
     props.toast('「' + t.title + '」を明日に回しました');
   }
   function row(t) {
