@@ -244,6 +244,31 @@ try {
     if ((await ps.textContent('body')).includes('買い物があります')) fail('hint remained after unmarking urgent');
     await ctxS.close();
   }
+  // 夜中に前の日の家事をチェック:ホームに「昨日の分」が出て、実績は前の日の 23:59 までで入る(別コンテキスト)
+  {
+    const ctxN = await browser.newContext();
+    const pn = await ctxN.newPage();
+    await pn.clock.install({ time: new Date(2026, 10, 30, 22, 0, 0) });
+    pn.on('pageerror', e => errors.push('pageerrorN: ' + e.message));
+    await pn.route('**/gstatic.com/**', r => r.abort());
+    await pn.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pn.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pn.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await pn.goto(url);
+    await pn.click('nav.nav button:has-text("ToDo")');
+    await pn.click('button[aria-label="家事・ToDoを追加"]');
+    await pn.click('.chips button.chip >> nth=0'); // 洗濯(45分)
+    await pn.click('button:has-text("件を追加")');
+    await pn.click('nav.nav button:has-text("ホーム")');
+    await pn.clock.runFor(2.5 * 60 * 60 * 1000); // 0:30
+    await pn.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await pn.waitForSelector('text=昨日の分');
+    await pn.click('button[aria-label="洗濯を完了にする"]');
+    await pn.waitForSelector('button[aria-label="洗濯を未完了に戻す"]');
+    const acts = await pn.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-11-30'].actuals);
+    if (!acts.length || acts[0].end !== '23:59' || acts[0].start !== '23:14') fail('late-night actual ' + JSON.stringify(acts));
+    await ctxN.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();

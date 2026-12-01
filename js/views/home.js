@@ -54,9 +54,21 @@ export function Home(props) {
     else if (it.src === 'commute') props.openCommute(t);
     else if (it.src === 'work') props.openWork(t);
   }
-  function toggleTask(x) {
+  function toggleTask(x, date) {
     var on = !x.done;
-    props.store.setDay(t, function (d) { return on ? checkTask(d, x.id, Date.now()) : uncheckTask(d, x.id); });
+    props.store.setDay(date || t, function (d) { return on ? checkTask(d, x.id, Date.now()) : uncheckTask(d, x.id); });
+  }
+  /* 夜中(朝5時まで)は、寝る前にまとめてチェックできるよう前の日のやることも出す */
+  var yDate = addDays(t, -1);
+  var yTodos = nowMin() < 300 ? todayTaskList(getDay(s.days, yDate).tasks) : [];
+  function taskRow(x, date) {
+    var color = colorOf(cm, x.cat);
+    var when = x.start ? x.start + (x.end ? '–' + x.end : '') : '時間なし';
+    var sub = x.done ? '完了' + (x.doneAt ? ' ' + hm(clockOf(x.doneAt)) : '') : (x.kind === 'chore' ? '家事・' : '') + when;
+    return html`<div class=${'item' + (x.done ? ' done' : '')} style=${'--c:' + color}>
+      <button class=${'box' + (x.done ? ' on' : '')} style="padding:0" aria-label=${x.title + (x.done ? 'を未完了に戻す' : 'を完了にする')} aria-pressed=${String(!!x.done)} onClick=${function () { toggleTask(x, date); }}>${x.done ? '✓' : ''}</button>
+      <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(date, x); }}><span class="title">${x.title}</span><span class="sub">${sub}</span></button>
+    </div>`;
   }
   function flowRow(it) {
     var band = isBand(cm, it.cat), color = colorOf(cm, it.cat);
@@ -132,15 +144,8 @@ export function Home(props) {
     <div class="card">
       <div class="between"><span class="h2">やること</span><button class="btn small ghost" style="padding:4px 12px" onClick=${props.onTodo}>ToDo ›</button></div>
       ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props); }} />`; })}
-      ${todos.length ? todos.map(function (x) {
-        var color = colorOf(cm, x.cat);
-        var when = x.start ? x.start + (x.end ? '–' + x.end : '') : '時間なし';
-        var sub = x.done ? '完了' + (x.doneAt ? ' ' + hm(clockOf(x.doneAt)) : '') : (x.kind === 'chore' ? '家事・' : '') + when;
-        return html`<div class=${'item' + (x.done ? ' done' : '')} style=${'--c:' + color}>
-          <button class=${'box' + (x.done ? ' on' : '')} style="padding:0" aria-label=${x.title + (x.done ? 'を未完了に戻す' : 'を完了にする')} aria-pressed=${String(!!x.done)} onClick=${function () { toggleTask(x); }}>${x.done ? '✓' : ''}</button>
-          <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(t, x); }}><span class="title">${x.title}</span><span class="sub">${sub}</span></button>
-        </div>`;
-      }) : !autos.length && html`<span class="muted" style="font-size:12px">今日のやることはありません。ToDoの＋から家事やToDoを追加できます。</span>`}
+      ${yTodos.length > 0 && html`<span class="label" style="margin-top:2px">昨日の分(${jpDate(yDate)})</span>${yTodos.map(function (x) { return taskRow(x, yDate); })}<span class="label" style="margin-top:4px">今日の分</span>`}
+      ${todos.length ? todos.map(function (x) { return taskRow(x, t); }) : !autos.length && html`<span class="muted" style="font-size:12px">今日のやることはありません。ToDoの＋から家事やToDoを追加できます。</span>`}
       ${counts.length > 0 && html`<button class="muted" style="border:none;background:none;padding:0;text-align:left;font-size:11px" onClick=${props.onTodo}>${counts.join('・')}</button>`}
     </div>
     ${wishes.length > 0 && html`<div class="card">

@@ -50,8 +50,27 @@ test('completeTaskAt', function () {
   assert.equal(e.actuals[0].start, '19:00');
   assert.equal(e.actuals[0].end, '19:40');
 });
-test('checkTask on another day marks done but writes no actual', function () {
-  var d = dayWith([chore]); d.date = '2026-11-29';
+function atDay(y, mo, dd, h, m) { return new Date(y, mo - 1, dd, h, m).getTime(); }
+test('checkTask after midnight (before 5:00) on the previous day: ends at 23:59, minutes counted back', function () {
+  var r = checkTask(dayWith([chore]), 'c1', atDay(2026, 12, 1, 0, 40));
+  assert.equal(r.tasks[0].done, true);
+  assert.deepEqual([r.actuals[0].start, r.actuals[0].end], ['23:29', '23:59']);
+});
+test('checkTask on a past day later on: timed tasks use the planned time', function () {
+  var timed = Object.assign({}, chore, { start: '20:00', end: '20:30' });
+  var r = checkTask(dayWith([timed]), 'c1', atDay(2026, 12, 1, 14, 0));
+  assert.deepEqual([r.actuals[0].start, r.actuals[0].end], ['20:00', '20:30']);
+  var todo = { id: 't1', kind: 'todo', title: '書類', cat: 'other', start: '19:00', end: '20:00', done: false };
+  r = checkTask(dayWith([todo]), 't1', atDay(2026, 12, 3, 3, 0)); // 2日以上あと(朝5時前でも前日ではない)
+  assert.deepEqual([r.actuals[0].start, r.actuals[0].end], ['19:00', '20:00']);
+});
+test('checkTask on a past day later on: untimed tasks are marked done without an actual', function () {
+  var r = checkTask(dayWith([chore]), 'c1', atDay(2026, 12, 1, 14, 0));
+  assert.equal(r.tasks[0].done, true);
+  assert.equal(r.actuals.length, 0);
+});
+test('checkTask on a future day writes no actual', function () {
+  var d = dayWith([Object.assign({}, chore, { start: '20:00', end: '20:30' })]); d.date = '2026-12-02';
   var r = checkTask(d, 'c1', at(20, 46));
   assert.equal(r.tasks[0].done, true);
   assert.equal(r.actuals.length, 0);
