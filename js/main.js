@@ -1,6 +1,7 @@
-import { todayStr, nowMin } from './lib/date.js';
+import { todayStr, nowMin, addDays } from './lib/date.js';
 import { getDay } from './lib/plan.js';
 import { lateReminder } from './lib/records.js';
+import { applyAutoActuals } from './lib/autoactuals.js';
 import { useStore } from './store.js';
 import { I, ART } from './ui/common.js';
 import { Home } from './views/home.js';
@@ -49,6 +50,17 @@ function App() {
     var iv = setInterval(bump, 60000);
     return function () { document.removeEventListener('visibilitychange', onVis); clearInterval(iv); };
   }, []);
+  /* 仕事・通勤は終わったら予定どおりの時間で実績に入れる(今日と昨日の分だけ。足りないときだけ書く) */
+  useEffect(function () {
+    var st = store.state;
+    if (st.mode !== 'db' && st.mode !== 'local') return;
+    var t = todayStr();
+    [[t, nowMin()], [addDays(t, -1), null]].forEach(function (p) {
+      var cur = getDay(st.days, p[0]);
+      if (applyAutoActuals(st.settings, cur, p[1]).actuals.length === (cur.actuals || []).length) return;
+      store.setDay(p[0], function (d) { return applyAutoActuals(st.settings, d, p[1]); });
+    });
+  }, [tickS[0], store.state.mode, store.state.days, store.state.settings]);
   function toast(msg) { toastS[1](msg); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(function () { toastS[1](null); }, 2400); }
   useEffect(function () { writePref({ tab: tab, monthly: subs[0].monthly, time: subs[0].time, todo: subs[0].todo, health: subs[0].health }); }, [tab, subs[0]]);
   useEffect(function () { window.scrollTo(0, 0); }, [tab, view]);

@@ -1,3 +1,4 @@
+import { AUTO_KEYS } from '../lib/autoactuals.js';
 import { hm, hm2, nowMin, uid } from '../lib/date.js';
 import { catMap } from '../lib/cats.js';
 import { Sheet, CatChips } from '../ui/common.js';
@@ -25,6 +26,7 @@ export function ActualSheet(props) {
     props.store.setDay(props.date, function (d) {
       d.actuals = d.actuals.filter(function (x) { return x.id !== a.id; });
       if (a.link && a.link.indexOf('t:') === 0) d.tasks.forEach(function (t) { if ('t:' + t.id === a.link) { t.done = false; t.doneAt = null; } });
+      if (a.link && AUTO_KEYS.indexOf(a.link) !== -1) d.autoOff = (Array.isArray(d.autoOff) ? d.autoOff : []).concat([a.link]); /* 消した仕事・通勤は自動で入れ直さない */
       return d;
     });
     props.toast('実績を削除しました'); props.onClose();

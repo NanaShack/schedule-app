@@ -266,8 +266,40 @@ try {
     await pn.click('button[aria-label="洗濯を完了にする"]');
     await pn.waitForSelector('button[aria-label="洗濯を未完了に戻す"]');
     const acts = await pn.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-11-30'].actuals);
-    if (!acts.length || acts[0].end !== '23:59' || acts[0].start !== '23:14') fail('late-night actual ' + JSON.stringify(acts));
+    const wash = acts.filter(a => a.title === '洗濯')[0];
+    if (!wash || wash.end !== '23:59' || wash.start !== '23:14') fail('late-night actual ' + JSON.stringify(acts));
+    // 仕事・通勤は前の日の分として自動で実績に入っている
+    if (JSON.stringify(acts.filter(a => a.auto).map(a => a.link).sort()) !== JSON.stringify(['c:back', 'c:go', 'work'])) fail('auto actuals ' + JSON.stringify(acts));
     await ctxN.close();
+  }
+  // 仕事・通勤は終わったら自動で実績に入る。消したら入れ直さない(別コンテキスト、月曜 12:00)
+  {
+    const ctxA = await browser.newContext();
+    const pa = await ctxA.newPage();
+    await pa.clock.install({ time: new Date(2026, 10, 30, 12, 0, 0) });
+    pa.on('pageerror', e => errors.push('pageerrorA: ' + e.message));
+    await pa.route('**/gstatic.com/**', r => r.abort());
+    await pa.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pa.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pa.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await pa.goto(url);
+    await pa.waitForSelector('nav.nav button');
+    const autos = async () => pa.evaluate(() => { const d = (JSON.parse(localStorage.getItem('schedule-book-v1') || '{}').days || {})['2026-11-30']; return d ? d.actuals.filter(a => a.auto).map(a => a.link).sort() : []; });
+    await pa.waitForFunction(() => { const d = (JSON.parse(localStorage.getItem('schedule-book-v1') || '{}').days || {})['2026-11-30']; return d && d.actuals.some(a => a.link === 'c:go'); });
+    if (JSON.stringify(await autos()) !== JSON.stringify(['c:go'])) fail('at 12:00 only 通勤(行き) should be auto-recorded: ' + JSON.stringify(await autos()));
+    // 時間割の実績で消すと、1分たっても入れ直さない
+    await pa.click('nav.nav button:has-text("時間割")');
+    await pa.click('.seg button:has-text("実績")');
+    await pa.click('[aria-label^="通勤(行き・車)"]');
+    await pa.click('button:has-text("この実績を削除")');
+    await pa.click('button:has-text("本当に削除する")');
+    await pa.clock.runFor(2 * 60 * 1000);
+    if ((await autos()).length) fail('deleted auto actual came back: ' + JSON.stringify(await autos()));
+    // 夕方になると仕事と帰りの通勤が入る
+    await pa.clock.runFor(7 * 60 * 60 * 1000); // 19:02
+    await pa.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-11-30']; return d.actuals.some(a => a.link === 'c:back'); });
+    if (JSON.stringify(await autos()) !== JSON.stringify(['c:back', 'work'])) fail('evening auto actuals ' + JSON.stringify(await autos()));
+    await ctxA.close();
   }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
