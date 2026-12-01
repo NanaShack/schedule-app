@@ -195,10 +195,15 @@ try {
     await pj.fill('#nt-jot', '散歩したい\n灯油を買う');
     await pj.click('button:text-is("書く")');
     if ((await pj.inputValue('#nt-jot')) !== '') fail('jot box not cleared');
-    await pj.click('button:has-text("今日のメモを見る")');
+    // 書いた覚え書きは、ページを開いたらすぐ見える(開き直しても)
+    for (const w of ['寒い', '散歩したい', '灯油を買う']) await pj.waitForSelector('text=' + w);
+    await pj.click('nav.nav button:has-text("ホーム")');
+    await pj.click('nav.nav button:has-text("考えごと")');
+    await pj.waitForSelector('text=今日 11月30日（月）');
+    for (const w of ['寒い', '散歩したい', '灯油を買う']) await pj.waitForSelector('text=' + w);
+    if ((await pj.$$('.item .title:text-is("11月30日（月）")')).length) fail('day note duplicated in the ノート list');
+    await pj.click('button[aria-label="11月30日（月）の覚え書きを開く"]');
     await pj.waitForSelector('h1:has-text("11月30日（月）")');
-    const t = await pj.textContent('body');
-    for (const w of ['寒い', '散歩したい', '灯油を買う']) if (!t.includes(w)) fail('day note lacks ' + w);
     const cache = await pj.evaluate(() => JSON.parse(localStorage.getItem('thinking-notes.v1') || '{}'));
     const f = cache.files && cache.files['notes/d-2026-11-30.md'];
     if (!f || f.text !== '# 11月30日（月）\n- 寒い\n- 散歩したい\n- 灯油を買う') fail('day note text ' + JSON.stringify(f && f.text));

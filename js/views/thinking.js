@@ -1,5 +1,5 @@
 import { todayStr, uid, jpDate } from '../lib/date.js';
-import { parseNote, normalizePaste, claudeRequest, dailyNotePath, appendJot } from '../lib/outline.js';
+import { parseNote, normalizePaste, claudeRequest, dailyNotePath, appendJot, jotLines, recentDailyNotes } from '../lib/outline.js';
 import * as NG from '../notes-github.js';
 import { I, ART, Sheet } from '../ui/common.js';
 const { html, useState, useEffect, useRef } = window.htmPreact;
@@ -95,7 +95,7 @@ export function Thinking(props) {
     var tx = jot[0]; if (!tx.trim()) return;
     var d = todayStr(), path = dailyNotePath(d);
     NG.putNote(path, appendJot(NG.getNote(path), tx, jpDate(d)));
-    jot[1](''); props.toast('今日のメモに書きました');
+    jot[1](''); props.toast('覚え書きに書きました');
   }
   function importPaste() {
     var text = pasteText[0].trim(); if (!text) return;
@@ -161,19 +161,28 @@ export function Thinking(props) {
   }
 
   var kw = q[0].trim().toLowerCase();
-  var notes = NG.listNotes().filter(function (n) { return !kw || n.text.toLowerCase().indexOf(kw) !== -1; });
+  var allNotes = NG.listNotes();
+  var memos = recentDailyNotes(allNotes, 7); /* 開いたらすぐ見える覚え書き(最近7日分) */
+  var notes = allNotes.filter(function (n) { return !/^notes\/d-\d{4}-\d{2}-\d{2}\.md$/.test(n.path) && (!kw || n.text.toLowerCase().indexOf(kw) !== -1); });
   return html`<div class="app">
     <div class="top"><h1 style="margin:0;font-size:22px">考えごと</h1>${pill}</div>
     <div class="card" style="gap:8px">
-      <div class="stack" style="gap:2px"><label class="h2" for="nt-jot">思いついたことを書く</label><span class="muted" style="font-size:11px">日付は自動で入ります(${jpDate(todayStr())}のメモ)</span></div>
+      <div class="stack" style="gap:2px"><label class="h2" for="nt-jot">おぼえがき</label><span class="muted" style="font-size:11px">思いついたことをそのまま。日付は自動で入ります</span></div>
       <textarea id="nt-jot" class="input" rows="3" style="resize:vertical" placeholder="なんでも書きなぐってOK" value=${jot[0]} onInput=${function (e) { jot[1](e.target.value); }} onKeyDown=${function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); writeJot(); } }}></textarea>
       <div class="row" style="gap:8px">
         <button class="btn small" style=${'flex:1' + (jot[0].trim() ? '' : ';opacity:.5')} onClick=${writeJot}>書く</button>
-        ${NG.getNote(dailyNotePath(todayStr())) != null && html`<button class="btn small sub" style="flex:1" onClick=${function () { cur[1](dailyNotePath(todayStr())); mode[1]('view'); }}>今日のメモを見る</button>`}
       </div>
+      ${memos.length ? memos.map(function (m) {
+        return html`<div class="stack" style="gap:4px;border-top:1px solid var(--line-2);padding-top:8px">
+          <button class="between" style="border:none;background:none;padding:0;text-align:left" aria-label=${jpDate(m.date) + 'の覚え書きを開く'} onClick=${function () { cur[1](m.path); mode[1]('view'); }}>
+            <span style="font-size:13px;font-weight:700">${m.date === todayStr() ? '今日 ' : ''}${jpDate(m.date)}</span><span class="muted" style="font-size:12px">開く ›</span></button>
+          ${jotLines(m.text).map(function (l) { return html`<div class="row" style="gap:8px;align-items:flex-start"><span class="muted" style="flex:none">•</span><span style="font-size:14px;line-height:1.6;overflow-wrap:anywhere">${l}</span></div>`; })}
+        </div>`;
+      }) : html`<span class="muted" style="font-size:12px">書いた覚え書きは、ここに日付ごとに出ます。</span>`}
     </div>
     ${status === 'unconfigured' && html`<div class="card"><span style="font-size:13px;line-height:1.6">いまはこの端末だけに保存しています。PCとスマホで共有するには、設定の「考えごとノートの同期」を入れてください。</span><button class="btn small ghost" onClick=${props.onGear}>設定を開く</button></div>`}
     <div class="row" style="gap:8px"><button class="btn small" style="flex:1" onClick=${function () { newNote('# 無題\n- '); }}>＋ 新しいノート</button><button class="btn small sub" style="flex:1" onClick=${function () { sheet[1]('paste'); }}>貼り付けて取り込む</button></div>
+    <span class="section-title" style="margin:0">ノート</span>
     <label class="sr" for="nt-q">ノートを探す</label><input id="nt-q" class="input" placeholder="ノートを探す" value=${q[0]} onInput=${function (e) { q[1](e.target.value); }} />
     <div class="stack">${notes.length ? notes.map(function (n) {
       return html`<button class="item" style="--c:var(--accent)" onClick=${function () { cur[1](n.path); mode[1]('view'); }}><span class="grow"><span class="title">${n.title}</span><span class="sub">${md(n.at)}</span></span></button>`;

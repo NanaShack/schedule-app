@@ -49,3 +49,14 @@ export function appendJot(md, text, title) {
   if (md == null || !String(md).trim()) return '# ' + title + '\n' + add;
   return String(md).replace(/\s+$/, '') + '\n' + add;
 }
+
+/* 1日分の覚え書きの行(タイトルと箇条書きの記号を除く) */
+export function jotLines(md) {
+  return String(md || '').split('\n').filter(function (l) { return l.trim() && !/^#\s/.test(l); })
+    .map(function (l) { return l.trim().replace(/^[-*]\s+/, ''); });
+}
+/* 1日1枚の覚え書き(notes/d-YYYY-MM-DD.md)を新しい日付順に */
+export function recentDailyNotes(notes, limit) {
+  return (notes || []).map(function (n) { var m = /^notes\/d-(\d{4}-\d{2}-\d{2})\.md$/.exec(n.path); return m ? Object.assign({}, n, { date: m[1] }) : null; })
+    .filter(Boolean).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).slice(0, limit);
+}

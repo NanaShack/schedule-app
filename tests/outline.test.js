@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNote, normalizePaste, claudeRequest, dailyNotePath, appendJot } from '../js/lib/outline.js';
+import { parseNote, normalizePaste, claudeRequest, dailyNotePath, appendJot, jotLines, recentDailyNotes } from '../js/lib/outline.js';
 
 var NOTE = '# 寒い対策\n- 寒い\n  - どう解決する?\n    - 厚着 → 限界あり\n    - 暖房器具を買う\n      - 条件:電気代安め/1部屋/安全\n      - [ ] 候補を3つ比べる';
 test('parseNote spec example', function () {
@@ -43,4 +43,20 @@ test('appendJot: appends to an existing day note', function () {
   assert.equal(appendJot(md, '- 散歩したい', '11月30日（月）'), '# 11月30日（月）\n- 寒い\n- 散歩したい');
   assert.equal(appendJot(md, '   ', '11月30日（月）'), md); // 空なら変えない
   assert.equal(appendJot(md, '[ ] 灯油を買う', '11月30日（月）'), '# 11月30日（月）\n- 寒い\n- [ ] 灯油を買う');
+});
+
+test('jotLines: the memo lines of a day note, without the title and bullet marks', function () {
+  assert.deepEqual(jotLines('# 11月30日（月）\n- 寒い\n- [ ] 灯油を買う\n  - 子ども\n\n'), ['寒い', '[ ] 灯油を買う', '子ども']);
+  assert.deepEqual(jotLines(''), []);
+});
+
+test('recentDailyNotes: day notes newest first, limited', function () {
+  var notes = [
+    { path: 'notes/d-2026-11-29.md', text: '# a\n- x' },
+    { path: 'notes/n-abc.md', text: '# ふつうのノート' },
+    { path: 'notes/d-2026-12-01.md', text: '# b\n- y' },
+    { path: 'notes/d-2026-11-30.md', text: '# c\n- z' }
+  ];
+  assert.deepEqual(recentDailyNotes(notes, 2).map(function (n) { return n.date; }), ['2026-12-01', '2026-11-30']);
+  assert.deepEqual(recentDailyNotes(notes, 10).map(function (n) { return n.date; }), ['2026-12-01', '2026-11-30', '2026-11-29']);
 });
