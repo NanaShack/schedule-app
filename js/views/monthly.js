@@ -58,7 +58,7 @@ export function Monthly(props) {
       ${sortKoyanagi(kyItems).map(function (ev) {
         return html`<div><button class="evrow" style=${'--c:#ACAFD4' + (ev.status === 'maybe' ? ';opacity:.7' : '')} onClick=${function () { props.openKoyanagi(ev.id); }}>
           <span class="body" style="gap:2px"><span class="between" style="gap:8px"><b>${ev.name}</b><span class="chip" aria-pressed=${String(ev.status !== 'maybe')} style="pointer-events:none;font-size:11px;padding:2px 8px">${ev.status === 'maybe' ? '出場しそう' : '出場決定'}</span></span>
-            ${(ev.slots || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (sl) { return html`<span>${slotTypeName(sl.type)}　${slotText(sl)}</span>`; })}</span>
+            ${(ev.slots || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (sl, i) { return html`<span class="kyslot" style=${'display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:6px;padding:6px 0;' + (i === 0 ? 'margin-top:4px;' : '') + 'border-top:1px solid var(--line)'}><span style="font-weight:700;white-space:nowrap">${slotTypeName(sl.type)}</span><span style="overflow-wrap:anywhere">${slotText(sl)}</span></span>`; })}</span>
         </button>${safeUrl(ev.link) && html`<a class="btn small sub" style="text-decoration:none;margin:2px 0 6px 12px;display:inline-block" href=${ev.link} target="_blank" rel="noopener">開く</a>`}</div>`;
       })}
       ${!kyItems.length && html`<div class="empty">${ART.calendar}<span>イベントはまだありません。</span></div>`}
