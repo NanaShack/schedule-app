@@ -8,12 +8,16 @@ export var NO_TIME_TYPES = ['scrim'];
 export var MAIN_TYPES = ['tournament', 'live', 'main'];
 export function slotTypeName(t) { var x = SLOT_TYPES.filter(function (o) { return o[0] === t; })[0]; return x ? x[1] : ''; }
 
+/* 日付の幅:endDate があり、開始日より後ならその期間の毎日。なければ1日だけ */
+export function slotEnd(sl) { return sl.endDate && sl.endDate > sl.date ? sl.endDate : sl.date; }
+export function slotOn(sl, date) { return !!sl && !!sl.date && sl.date <= date && date <= slotEnd(sl); }
 export function koyanagiEventsFor(date, items) {
   var out = [];
   (Array.isArray(items) ? items : []).forEach(function (ev) {
     if (!ev) return;
     (ev.slots || []).forEach(function (sl) {
-      if (!sl || sl.date !== date) return;
+      if (!slotOn(sl, date)) return;
+      var ranged = slotEnd(sl) !== sl.date;
       var name = ev.name || '(名前なし)';
       var note = String(sl.note || '').trim(); /* 内容(例:LOLチーム発表) */
       var title = name + '(' + slotTypeName(sl.type) + (note ? '・' + note : '') + (sl.type === 'announce' && sl.channel ? '・' + sl.channel : '') + ')';
@@ -21,7 +25,7 @@ export function koyanagiEventsFor(date, items) {
       var end = start ? sl.end || null : null;
       var isMain = MAIN_TYPES.indexOf(sl.type) !== -1;
       if (start && !end) end = hm2(toMin(start) + (isMain ? 120 : 60));
-      out.push({ id: 'ky:' + ev.id + ':' + sl.id, title: title, cat: 'stream', tags: ['tag-koyanagi'], allDay: !start,
+      out.push({ id: 'ky:' + ev.id + ':' + sl.id + (ranged ? ':' + date : ''), title: title, cat: 'stream', tags: ['tag-koyanagi'], allDay: !start,
         start: start, end: end, maybe: ev.status === 'maybe', kyMain: isMain && ev.status === 'confirmed', ky: { eventId: ev.id } });
     });
   });
@@ -34,8 +38,8 @@ export function sortKoyanagi(items) {
   return (items || []).slice().sort(function (a, b) { return first(a) < first(b) ? -1 : first(a) > first(b) ? 1 : 0; });
 }
 export function slotText(sl) {
-  var d = parse(sl.date);
-  return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')' + (sl.start && NO_TIME_TYPES.indexOf(sl.type) === -1 ? ' ' + sl.start + (sl.end ? '〜' + sl.end : '〜') : '') + (String(sl.note || '').trim() ? ' ' + String(sl.note).trim() : '') + (sl.type === 'announce' && sl.channel ? ' ' + sl.channel : '');
+  var md = function (x) { var d = parse(x); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')'; };
+  return md(sl.date) + (slotEnd(sl) !== sl.date ? '〜' + md(slotEnd(sl)) : '') + (sl.start && NO_TIME_TYPES.indexOf(sl.type) === -1 ? ' ' + sl.start + (sl.end ? '〜' + sl.end : '〜') : '') + (String(sl.note || '').trim() ? ' ' + String(sl.note).trim() : '') + (sl.type === 'announce' && sl.channel ? ' ' + sl.channel : '');
 }
 
 /* マンスリーのカレンダーのマス用:出場決定の本番を先頭に。小柳のそれ以外(スクリム・告知・出場しそう)はマスには出さない(日付の一覧には出る) */

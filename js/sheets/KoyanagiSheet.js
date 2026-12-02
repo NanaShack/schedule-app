@@ -19,6 +19,7 @@ export function KoyanagiSheet(props) {
     if (!q) return;
     var slots = v.slots.filter(function (s) { return s.date; }).map(function (s) {
       var o = { id: s.id, type: s.type, date: s.date };
+      if (s.endDate && s.endDate > s.date) o.endDate = s.endDate; /* 日付の幅(〜〇月〇日) */
       if (s.start && NO_TIME_TYPES.indexOf(s.type) === -1) { o.start = s.start; if (s.end) o.end = s.end; }
       if (s.note && s.note.trim()) o.note = s.note.trim();
       if (s.type === 'announce' && s.channel && s.channel.trim()) o.channel = s.channel.trim();
@@ -42,13 +43,19 @@ export function KoyanagiSheet(props) {
     <div class="stack"><span class="label">日時</span>
       ${v.slots.map(function (s, i) {
         return html`<div class="group" style="gap:8px">
-          <div class="row" style="gap:6px;flex-wrap:wrap">
+          <div class="between" style="gap:6px">
             <label class="sr" for=${'ky-t' + i}>種類</label>
             <select id=${'ky-t' + i} class="input" style="width:auto" value=${s.type} onChange=${function (e) { setSlot(i, 'type', e.target.value); }}>${SLOT_TYPES.map(function (o) { return html`<option value=${o[0]} selected=${s.type === o[0]}>${o[1]}</option>`; })}</select>
-            <label class="sr" for=${'ky-d' + i}>日付</label>
-            <input id=${'ky-d' + i} type="date" class="timein" value=${s.date} onChange=${function (e) { setSlot(i, 'date', e.target.value); }} />
             <button class="stepper" aria-label="この日時を削除" onClick=${function () { removeSlot(i); }}>×</button>
           </div>
+          <div class="row" style="gap:6px">
+            <label class="sr" for=${'ky-d' + i}>日付</label>
+            <input id=${'ky-d' + i} type="date" class="timein" style="flex:1 1 0;min-width:0" value=${s.date} onChange=${function (e) { setSlot(i, 'date', e.target.value); }} />
+            <span class="muted">〜</span>
+            <label class="sr" for=${'ky-de' + i}>終わりの日付(1日だけなら空のまま)</label>
+            <input id=${'ky-de' + i} type="date" class="timein" style="flex:1 1 0;min-width:0" value=${s.endDate || ''} min=${s.date || null} onChange=${function (e) { setSlot(i, 'endDate', e.target.value); }} />
+          </div>
+          <span class="muted" style="font-size:11px">何日か続くときは「〜」の右に終わりの日付を入れます。1日だけなら空のまま</span>
           ${NO_TIME_TYPES.indexOf(s.type) !== -1 ? html`<span class="muted" style="font-size:11px">スクリムは時間を決めない予定として入ります</span>` : html`<div class="row" style="gap:6px;flex-wrap:wrap">
             <label class="sr" for=${'ky-s' + i}>開始</label>
             <input id=${'ky-s' + i} type="time" class="timein" value=${s.start || ''} onChange=${function (e) { setSlot(i, 'start', e.target.value); }} />

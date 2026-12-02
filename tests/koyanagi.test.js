@@ -86,3 +86,23 @@ test('slot note (内容) shows in the title and in the list text', function () {
   assert.equal(koyanagiEventsFor('2026-12-14', items)[0].title, 'にじさんじ○○杯(スクリム)');
   assert.equal(slotText(items[0].slots[0]), '12/10(木) 21:00〜 LOLチーム発表 運営チャンネル');
 });
+
+test('a slot with endDate appears on every day of the range', function () {
+  var items = [{ id: 'e', name: 'X杯', status: 'confirmed', slots: [{ id: 's', type: 'tournament', date: '2026-12-19', endDate: '2026-12-21', start: '19:00' }] }];
+  assert.equal(koyanagiEventsFor('2026-12-18', items).length, 0);
+  ['2026-12-19', '2026-12-20', '2026-12-21'].forEach(function (d) {
+    var e = koyanagiEventsFor(d, items);
+    assert.equal(e.length, 1, d);
+    assert.equal(e[0].start, '19:00');
+    assert.equal(e[0].id, 'ky:e:s:' + d); // 日ごとに別の id
+  });
+  assert.equal(koyanagiEventsFor('2026-12-22', items).length, 0);
+});
+
+test('endDate before the start date (or missing) means a single day; list text shows the range', function () {
+  var bad = [{ id: 'e', name: 'X', status: 'confirmed', slots: [{ id: 's', type: 'scrim', date: '2026-12-14', endDate: '2026-12-10' }] }];
+  assert.equal(koyanagiEventsFor('2026-12-14', bad).length, 1);
+  assert.equal(koyanagiEventsFor('2026-12-12', bad).length, 0);
+  assert.equal(slotText({ type: 'scrim', date: '2026-12-14', endDate: '2026-12-18' }), '12/14(月)〜12/18(金)');
+  assert.equal(slotText({ type: 'tournament', date: '2026-12-19', endDate: '2026-12-21', start: '19:00' }), '12/19(土)〜12/21(月) 19:00〜');
+});

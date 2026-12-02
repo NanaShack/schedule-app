@@ -422,6 +422,7 @@ try {
     if (await page.$('#ky-s1')) fail('scrim slot shows time inputs');
     if ((await page.$$eval('#ky-t0 option', os => os.map(o => o.textContent))).includes('リハーサル')) fail('リハーサル still offered');
     await page.fill('#ky-d1', '2026-11-28');
+    await page.fill('#ky-de1', '2026-11-29'); // 日付に幅を持たせる
     // 告知には内容を書ける(例:LOLチーム発表)
     await page.click('button:has-text("＋ 日時を追加")');
     await page.selectOption('#ky-t2', 'announce');
@@ -429,6 +430,7 @@ try {
     await page.fill('#ky-n2', 'LOLチーム発表');
     await page.click('.sheet button:text-is("保存"), [role=dialog] button:text-is("保存")');
     await page.waitForSelector('text=LOLチーム発表');
+    await page.waitForSelector('text=11/28(土)〜11/29(日)');
     await page.click('button:text-is("予定")');
     const cell = 'button.cell[aria-label^="11月30日"]';
     await page.waitForSelector(cell + ' .ev:has-text("★○○ライブ(ライブ)")');
