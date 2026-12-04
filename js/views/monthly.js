@@ -22,7 +22,8 @@ export function Monthly(props) {
   var cells = monthCells(y, m);
   var t = todayStr();
   var kyItems = s.koyanagi || [];
-  function evsOf(date) { var d = s.days[date]; return (d ? d.events : []).concat(koyanagiEventsFor(date, kyItems)); }
+  /* 「時間割だけに出す」予定(移動・食事など)はマンスリーに出さない */
+  function evsOf(date) { var d = s.days[date]; return (d ? d.events : []).filter(function (e) { return !e.hideInMonth; }).concat(koyanagiEventsFor(date, kyItems)); }
   var day = getDay(s.days, sel);
   var dayEvs = evsOf(sel);
   var sub = props.sub === 'actual' ? 'diary' : props.sub;

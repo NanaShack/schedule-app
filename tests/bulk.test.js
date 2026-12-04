@@ -45,3 +45,24 @@ test('applyBulk adds events to the day, skips ones already there, sets work off'
   assert.equal(again.events.length, 2); // 2回貼っても二重にならない
   assert.equal(d.events.length, 1); // 元のデータは変えない
 });
+
+test('"monthly": false means the event is shown only in the timetable (hideInMonth)', function () {
+  var r = parseBulk(JSON.stringify({ app: 'schedule-book-events', events: [
+    { date: '2026-12-11', title: '移動', start: '06:30', end: '09:45', monthly: false },
+    { date: '2026-12-11', title: 'ライブ', start: '18:00', end: '21:00' }
+  ] }));
+  assert.deepEqual(r.events.map(function (e) { return !!e.hideInMonth; }), [true, false]);
+  var out = applyBulk(emptyDay('2026-12-11'), r.events, false);
+  assert.deepEqual(out.events.map(function (e) { return !!e.hideInMonth; }), [true, false]);
+});
+
+test('pasting again updates the month setting of events that are already there', function () {
+  var d = emptyDay('2026-12-11');
+  d.events.push({ id: 'old', title: '移動', cat: 'idol', allDay: false, start: '06:30', end: '09:45', memo: 'x', tags: [] });
+  var r = parseBulk(JSON.stringify({ app: 'schedule-book-events', events: [{ date: '2026-12-11', title: '移動', start: '06:30', end: '09:45', monthly: false }] }));
+  var out = applyBulk(d, r.events, false);
+  assert.equal(out.events.length, 1);
+  assert.equal(out.events[0].id, 'old');
+  assert.equal(out.events[0].hideInMonth, true);
+  assert.equal(out.events[0].memo, 'x'); // ほかは変えない
+});

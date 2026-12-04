@@ -344,7 +344,7 @@ try {
       localStorage.setItem('schedule-book-v1', JSON.stringify({ days: { '2026-12-11': { date: '2026-12-11', events: [{ id: 'keep', title: '既存の予定', cat: 'other', allDay: false, start: '22:00', end: '22:30' }], tasks: [], actuals: [], note: '日記はそのまま' } } }));
     });
     const bulk = JSON.stringify({ app: 'schedule-book-events', workOff: ['2026-12-11'], events: [
-      { date: '2026-12-11', start: '06:30', end: '09:45', cat: 'idol', title: '出発', memo: '凍結注意' },
+      { date: '2026-12-11', start: '06:30', end: '09:45', cat: 'idol', title: '出発', memo: '凍結注意', monthly: false },
       { date: '2026-12-11', start: '18:00', end: '21:00', cat: 'idol', title: '卒業公演', memo: '場所:横浜アリーナ' },
       { date: '2026-12-12', start: '07:00', end: '10:00', cat: 'idol', title: '帰路', memo: '' }
     ] });
@@ -368,6 +368,13 @@ try {
     if (d11.workOff !== true) fail('bulk should set work off');
     if (d11.note !== '日記はそのまま') fail('bulk changed the diary');
     if (!d12 || d12.events.length !== 1 || d12.events[0].memo !== '') fail('bulk day 12 ' + JSON.stringify(d12));
+    // 「時間割だけ」の予定はマンスリーのカレンダーに出ない(時間割には出る)
+    await pb.click('nav.nav button:has-text("マンスリー")');
+    await pb.click('button.cell[aria-label^="12月11日"]');
+    const cellText = await pb.textContent('button.cell[aria-label^="12月11日"]');
+    if (cellText.includes('出発') || !cellText.includes('卒業公演')) fail('month cell 12/11: ' + cellText);
+    await pb.click('button:has-text("時間割を見る")');
+    await pb.waitForSelector('text=出発');
     await ctxB.close();
   }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)

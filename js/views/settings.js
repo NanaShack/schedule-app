@@ -265,7 +265,7 @@ export function Settings(props) {
           ${p.errors.length > 0 && html`<div class="warnbox" role="alert"><span>${p.errors.map(function (x) { return html`<span style="display:block">${x}</span>`; })}</span></div>`}
           ${Object.keys(byDate).sort().map(function (d) {
             return html`<div class="stack" style="gap:4px"><span class="h2" style="font-size:14px">${jpDate(d)}${p.workOff.indexOf(d) !== -1 ? '・仕事なしにする' : ''}</span>
-              ${byDate[d].map(function (e) { return html`<div style="display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:6px;padding:6px 0;border-top:1px solid var(--line-2);font-size:13px"><span class="num">${e.start}〜${e.end}</span><span><b>${e.title}</b>${e.memo && html`<span class="muted" style="display:block;font-size:12px">${e.memo}</span>`}</span></div>`; })}
+              ${byDate[d].map(function (e) { return html`<div style="display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:6px;padding:6px 0;border-top:1px solid var(--line-2);font-size:13px"><span class="num">${e.start}〜${e.end}</span><span><b>${e.title}</b>${e.hideInMonth && html`<span class="muted" style="font-size:11px;margin-left:6px">時間割だけ</span>`}${e.memo && html`<span class="muted" style="display:block;font-size:12px">${e.memo}</span>`}</span></div>`; })}
             </div>`;
           })}
           <div class="btns"><button class="btn sub" onClick=${function () { bulkS[1]({ text: b.text, parsed: null }); }}>戻る</button><button class="btn" style=${p.events.length ? '' : 'opacity:.5'} onClick=${function () { if (p.events.length) addAll(); }}>${p.events.length}件を追加</button></div>`}

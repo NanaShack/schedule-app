@@ -9,7 +9,7 @@ const { html, useState } = window.htmPreact;
 export function EventSheet(props) {
   var settings = props.settings, cm = catMap(settings);
   var init = props.event || { id: null, title: '', cat: 'other', allDay: false, start: '10:00', end: '11:00', memo: '' };
-  var f = useState({ date: props.date, title: init.title, cat: init.cat, allDay: !!init.allDay, start: init.start || '10:00', end: init.end || '11:00', memo: init.memo || '', tags: (init.tags || []).slice() });
+  var f = useState({ date: props.date, title: init.title, cat: init.cat, allDay: !!init.allDay, start: init.start || '10:00', end: init.end || '11:00', memo: init.memo || '', tags: (init.tags || []).slice(), hideInMonth: !!init.hideInMonth });
   var v = f[0], set = function (k, val) { var n = Object.assign({}, v); n[k] = val; f[1](n); };
   var del = useState(false);
   var newTag = useState(null);
@@ -33,7 +33,7 @@ export function EventSheet(props) {
   var overlapsOk = v.allDay ? [] : others.filter(function (o) { return o.start < cand.end && cand.start < o.end && canOverlap(cm, v.cat, o.cat); });
   function save() {
     if (!v.title.trim()) return;
-    var ev = { id: init.id || uid(), title: v.title.trim(), cat: v.cat, allDay: v.allDay, start: v.allDay ? null : v.start, end: v.allDay ? null : v.end, memo: v.memo, tags: v.tags };
+    var ev = { id: init.id || uid(), title: v.title.trim(), cat: v.cat, allDay: v.allDay, start: v.allDay ? null : v.start, end: v.allDay ? null : v.end, memo: v.memo, tags: v.tags, hideInMonth: !!v.hideInMonth };
     if (init.id && props.date !== v.date) props.store.setDay(props.date, function (d) { d.events = d.events.filter(function (e) { return e.id !== init.id; }); return d; });
     props.store.setDay(v.date, function (d) {
       var i = d.events.findIndex(function (e) { return e.id === ev.id; });
@@ -73,6 +73,7 @@ export function EventSheet(props) {
       </div>`}
     </div>`}
     <${ConflictNote} cm=${cm} list=${conflicts} okText=${overlapsOk.length ? overlapsOk.map(function (o) { return '「' + o.title + '」'; }).join('、') + 'と時間が重なりますが、重なってOKの組み合わせです。' : ''} />
+    <div class="between"><span class="stack" style="gap:0"><span style="font-size:14px">時間割だけに出す</span><span class="muted" style="font-size:11px">移動や食事など、マンスリーには出さない予定に</span></span><${Switch} label="時間割だけに出す" on=${v.hideInMonth} onChange=${function (x) { set('hideInMonth', x); }} /></div>
     <label class="field" for="ev-memo">場所・メモ<input id="ev-memo" class="input" value=${v.memo} onInput=${function (e) { set('memo', e.target.value); }} placeholder="例：会場名、持ち物" /></label>
     <div class="btns"><button class="btn sub" onClick=${props.onClose}>キャンセル</button><button class="btn" disabled=${!v.title.trim()} style=${v.title.trim() ? '' : 'opacity:.5'} onClick=${save}>${conflicts.length ? 'このまま保存' : '保存'}</button></div>
     ${init.id && (del[0] ? html`<div class="btns"><button class="btn sub" onClick=${function () { del[1](false); }}>やめる</button><button class="btn danger" onClick=${remove}>本当に削除する</button></div>`
