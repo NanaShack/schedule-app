@@ -330,6 +330,46 @@ try {
     if (await pd.$(row)) fail('removed 夕飯 came back the same day');
     await ctxD.close();
   }
+  // 予定をまとめて追加:貼る → 確認画面 → 追加。今ある予定は残り、仕事なしの日になり、2回貼っても二重にならない(別コンテキスト)
+  {
+    const ctxB = await browser.newContext();
+    const pb = await ctxB.newPage();
+    await pb.clock.setFixedTime(new Date(2026, 11, 4, 12, 0, 0));
+    pb.on('pageerror', e => errors.push('pageerrorB: ' + e.message));
+    await pb.route('**/gstatic.com/**', r => r.abort());
+    await pb.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pb.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pb.addInitScript(() => {
+      localStorage.setItem('schedule-book-local', '1');
+      localStorage.setItem('schedule-book-v1', JSON.stringify({ days: { '2026-12-11': { date: '2026-12-11', events: [{ id: 'keep', title: '既存の予定', cat: 'other', allDay: false, start: '22:00', end: '22:30' }], tasks: [], actuals: [], note: '日記はそのまま' } } }));
+    });
+    const bulk = JSON.stringify({ app: 'schedule-book-events', workOff: ['2026-12-11'], events: [
+      { date: '2026-12-11', start: '06:30', end: '09:45', cat: 'idol', title: '出発', memo: '凍結注意' },
+      { date: '2026-12-11', start: '18:00', end: '21:00', cat: 'idol', title: '卒業公演', memo: '場所:横浜アリーナ' },
+      { date: '2026-12-12', start: '07:00', end: '10:00', cat: 'idol', title: '帰路', memo: '' }
+    ] });
+    await pb.goto(url);
+    const addOnce = async () => {
+      await pb.click('button[aria-label="設定"]');
+      await pb.click('button:has-text("予定をまとめて追加")');
+      await pb.fill('#bulk-text', bulk);
+      await pb.click('button:text-is("確認する")');
+      await pb.waitForSelector('text=12月11日（金）・仕事なしにする');
+      await pb.waitForSelector('text=凍結注意');
+      await pb.click('button:text-is("3件を追加")');
+      await pb.waitForSelector('text=3件の予定を追加しました');
+      await pb.click('button[aria-label="戻る"]');
+    };
+    await addOnce();
+    await addOnce();
+    const days = await pb.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days);
+    const d11 = days['2026-12-11'], d12 = days['2026-12-12'];
+    if (JSON.stringify(d11.events.map(e => e.title)) !== JSON.stringify(['既存の予定', '出発', '卒業公演'])) fail('bulk day 11 events ' + JSON.stringify(d11.events.map(e => e.title)));
+    if (d11.workOff !== true) fail('bulk should set work off');
+    if (d11.note !== '日記はそのまま') fail('bulk changed the diary');
+    if (!d12 || d12.events.length !== 1 || d12.events[0].memo !== '') fail('bulk day 12 ' + JSON.stringify(d12));
+    await ctxB.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();

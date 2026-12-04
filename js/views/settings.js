@@ -1,8 +1,9 @@
-import { DOW, todayStr, toMin, hm, dur, uid } from '../lib/date.js';
+import { DOW, todayStr, toMin, hm, dur, uid, jpDate } from '../lib/date.js';
 import { PALETTE, fillShopping } from '../lib/settings.js';
 import { FB_READY } from '../store.js';
 import { I, TagEditor, Sheet, Switch, Seg, CatChips } from '../ui/common.js';
 import * as NG from '../notes-github.js';
+import { parseBulk, applyBulk } from '../lib/bulk.js';
 import { GoalSheet } from './sleeplog.js';
 const { html, useState, useRef } = window.htmPreact;
 
@@ -13,6 +14,7 @@ export function Settings(props) {
   var goalS = useState(false);
   var newChore = useState(''), newChoreMin = useState(30);
   var importS = useState(null);
+  var bulkS = useState(null); // 予定をまとめて追加 { text, parsed }
   var rtKind = useState('weekday'), editRt = useState(null);
   var newLink = useState({ name: '', url: '' });
   var fileRef = useRef(null);
@@ -230,12 +232,45 @@ export function Settings(props) {
       <div class="between" style="padding:12px 14px;border-bottom:1px solid var(--line-2)"><span style="font-size:14px">保存先</span><span class="muted" style="font-size:12px;text-align:right;overflow-wrap:anywhere">${s.mode === 'db' ? 'Googleアカウント' + (s.user && s.user.email ? '（' + s.user.email + '）' : '') : 'この端末だけ'}</span></div>
       ${s.mode === 'db' ? html`<button class="between" style="border:none;background:none;padding:12px 14px;text-align:left;border-bottom:1px solid var(--line-2)" onClick=${store.signOut}><span style="font-size:14px">ログアウト</span><span class="muted" style="font-size:12px">›</span></button>`
         : FB_READY && html`<button class="between" style="border:none;background:none;padding:12px 14px;text-align:left;border-bottom:1px solid var(--line-2)" onClick=${store.useCloud}><span style="font-size:14px">Googleアカウントに保存する</span><span class="muted" style="font-size:12px">PCとスマホで共有 ›</span></button>`}
+      <button class="between" style="border:none;background:none;padding:12px 14px;text-align:left;border-bottom:1px solid var(--line-2)" onClick=${function () { bulkS[1]({ text: '', parsed: null }); }}><span style="font-size:14px">予定をまとめて追加</span><span class="muted" style="font-size:12px">文面を貼り付け ›</span></button>
       <button class="between" style="border:none;background:none;padding:12px 14px;text-align:left;border-bottom:1px solid var(--line-2)" onClick=${exportData}><span style="font-size:14px">データを書き出す</span><span class="muted" style="font-size:12px">JSONファイル ›</span></button>
       <button class="between" style="border:none;background:none;padding:12px 14px;text-align:left" onClick=${function () { fileRef.current && fileRef.current.click(); }}><span style="font-size:14px">データを読み込む</span><span class="muted" style="font-size:12px">書き出したファイルから ›</span></button>
       <label class="sr" for="imp">バックアップファイル</label><input id="imp" ref=${fileRef} type="file" accept="application/json,.json" class="sr" onChange=${onFile} />
     </div>
     <p class="muted" style="font-size:11px;margin:0">ダークモードは端末の設定に合わせて切り替わります。祝日は2025〜2027年に対応しています。</p>
 
+    ${bulkS[0] && (function () {
+      var b = bulkS[0], p = b.parsed;
+      function close() { bulkS[1](null); }
+      function check() { bulkS[1]({ text: b.text, parsed: parseBulk(b.text) }); }
+      function addAll() {
+        var dates = [];
+        p.events.forEach(function (e) { if (dates.indexOf(e.date) === -1) dates.push(e.date); });
+        p.workOff.forEach(function (d) { if (dates.indexOf(d) === -1) dates.push(d); });
+        dates.sort().forEach(function (d) {
+          var evs = p.events.filter(function (e) { return e.date === d; });
+          store.setDay(d, function (day) { return applyBulk(day, evs, p.workOff.indexOf(d) !== -1); });
+        });
+        props.toast(p.events.length + '件の予定を追加しました'); close();
+      }
+      var byDate = {};
+      if (p) p.events.forEach(function (e) { (byDate[e.date] = byDate[e.date] || []).push(e); });
+      return html`<${Sheet} title="予定をまとめて追加" onClose=${close}>
+        <h2 class="h2" style="font-size:18px">予定をまとめて追加</h2>
+        ${!p ? html`
+          <label class="field" for="bulk-text">用意された文面を貼り付けてください<textarea id="bulk-text" class="input" rows="8" value=${b.text} onInput=${function (e) { bulkS[1]({ text: e.target.value, parsed: null }); }}></textarea></label>
+          <span class="muted" style="font-size:11px;line-height:1.6">次の画面で中身を確かめてから追加します。今ある予定や日記は変わりません。同じ予定がもうあれば足しません。</span>
+          <div class="btns"><button class="btn sub" onClick=${close}>やめる</button><button class="btn" style=${b.text.trim() ? '' : 'opacity:.5'} onClick=${function () { if (b.text.trim()) check(); }}>確認する</button></div>`
+        : html`
+          ${p.errors.length > 0 && html`<div class="warnbox" role="alert"><span>${p.errors.map(function (x) { return html`<span style="display:block">${x}</span>`; })}</span></div>`}
+          ${Object.keys(byDate).sort().map(function (d) {
+            return html`<div class="stack" style="gap:4px"><span class="h2" style="font-size:14px">${jpDate(d)}${p.workOff.indexOf(d) !== -1 ? '・仕事なしにする' : ''}</span>
+              ${byDate[d].map(function (e) { return html`<div style="display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:6px;padding:6px 0;border-top:1px solid var(--line-2);font-size:13px"><span class="num">${e.start}〜${e.end}</span><span><b>${e.title}</b>${e.memo && html`<span class="muted" style="display:block;font-size:12px">${e.memo}</span>`}</span></div>`; })}
+            </div>`;
+          })}
+          <div class="btns"><button class="btn sub" onClick=${function () { bulkS[1]({ text: b.text, parsed: null }); }}>戻る</button><button class="btn" style=${p.events.length ? '' : 'opacity:.5'} onClick=${function () { if (p.events.length) addAll(); }}>${p.events.length}件を追加</button></div>`}
+      </${Sheet}>`;
+    })()}
     ${editCat[0] && html`<${CatSheet} settings=${settings} id=${editCat[0]} store=${store} toast=${props.toast} onClose=${function () { editCat[1](null); }} />`}
     ${editRt[0] && html`<${RoutineSheet} settings=${settings} kind=${editRt[0].kind} id=${editRt[0].id} draft=${editRt[0].draft} store=${store} toast=${props.toast} onClose=${function () { editRt[1](null); }} />`}
     ${goalS[0] && html`<${GoalSheet} settings=${settings} store=${store} toast=${props.toast} onClose=${function () { goalS[1](false); }} />`}

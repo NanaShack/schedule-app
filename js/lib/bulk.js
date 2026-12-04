@@ -1,0 +1,32 @@
+/* 予定をまとめて追加:貼り付けた文面(JSON)を読んで、日ごとの予定に「足す」。今ある予定・日記などは変えない。
+ * 文面の形:{ "app": "schedule-book-events", "workOff": ["YYYY-MM-DD"], "events": [{ "date", "title", "start", "end", "memo", "cat" }] }
+ * 同じ日・同じタイトル・同じ開始時刻の予定がもうあれば足さない(2回貼っても二重にならない) */
+import { uid } from './date.js';
+
+var DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function parseBulk(text) {
+  var data, out = { events: [], workOff: [], errors: [] };
+  try { data = JSON.parse(String(text || '').trim()); } catch (e) { out.errors.push('文面を読めませんでした(用意された文面をそのまま貼ってください)'); return out; }
+  if (!data || data.app !== 'schedule-book-events' || !Array.isArray(data.events)) { out.errors.push('予定をまとめて追加する文面ではありません'); return out; }
+  (data.workOff || []).forEach(function (d) { if (DATE.test(d)) out.workOff.push(d); else out.errors.push('仕事なしの日付が読めません:' + d); });
+  data.events.forEach(function (e, i) {
+    var n = (i + 1) + '件目';
+    if (!e || !DATE.test(e.date)) { out.errors.push(n + ':日付が読めません'); return; }
+    if (!e.title || !String(e.title).trim()) { out.errors.push(n + ':タイトルがありません'); return; }
+    if (!TIME.test(e.start) || !TIME.test(e.end)) { out.errors.push(n + '(' + e.title + '):時刻が読めません'); return; }
+    out.events.push({ date: e.date, title: String(e.title).trim(), start: e.start, end: e.end, memo: String(e.memo || '').trim(), cat: e.cat || 'other' });
+  });
+  return out;
+}
+
+export function applyBulk(day, events, workOff) {
+  var d = JSON.parse(JSON.stringify(day));
+  d.events = d.events || [];
+  events.forEach(function (e) {
+    if (d.events.some(function (x) { return x.title === e.title && x.start === e.start; })) return;
+    d.events.push({ id: uid(), title: e.title, cat: e.cat, allDay: false, start: e.start, end: e.end, memo: e.memo, tags: [] });
+  });
+  if (workOff) d.workOff = true;
+  return d;
+}
