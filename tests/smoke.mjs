@@ -375,6 +375,16 @@ try {
     if (cellText.includes('出発') || !cellText.includes('卒業公演')) fail('month cell 12/11: ' + cellText);
     await pb.click('button:has-text("時間割を見る")');
     await pb.waitForSelector('text=出発');
+    // 確認画面で切り替え:すべて時間割だけ → 公演だけマンスリーにも出す
+    await pb.click('button[aria-label="設定"]');
+    await pb.click('button:has-text("予定をまとめて追加")');
+    await pb.fill('#bulk-text', bulk.replace(', monthly: false', ''));
+    await pb.click('button:text-is("確認する")');
+    await pb.click('button:text-is("すべて時間割だけにする")');
+    await pb.click('button[aria-label="卒業公演をマンスリーにも出す"]');
+    await pb.click('button:text-is("3件を追加")');
+    const ev11 = await pb.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-12-11'].events.map(e => [e.title, !!e.hideInMonth]));
+    if (JSON.stringify(ev11) !== JSON.stringify([['既存の予定', false], ['出発', true], ['卒業公演', false]])) fail('toggle result ' + JSON.stringify(ev11));
     await ctxB.close();
   }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)

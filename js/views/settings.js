@@ -5,7 +5,7 @@ import { I, TagEditor, Sheet, Switch, Seg, CatChips } from '../ui/common.js';
 import * as NG from '../notes-github.js';
 import { parseBulk, applyBulk } from '../lib/bulk.js';
 import { GoalSheet } from './sleeplog.js';
-const { html, useState, useRef } = window.htmPreact;
+const { html, useState, useRef, useEffect } = window.htmPreact;
 
 /* ---------- 設定 ---------- */
 export function Settings(props) {
@@ -15,6 +15,11 @@ export function Settings(props) {
   var newChore = useState(''), newChoreMin = useState(30);
   var importS = useState(null);
   var bulkS = useState(null); // 予定をまとめて追加 { text, parsed }
+  /* 今動いているアプリの版(sw.js のキャッシュ名)。古いままかどうか見分けるため */
+  var appVer = useState('');
+  useEffect(function () {
+    try { if (window.caches) caches.keys().then(function (ks) { var v = ks.filter(function (k) { return k.indexOf('schedule-book-') === 0; }).sort(function (x, y) { return (parseInt(x.replace(/\D/g, ''), 10) || 0) - (parseInt(y.replace(/\D/g, ''), 10) || 0); }).pop(); if (v) appVer[1](v.replace('schedule-book-', '')); }); } catch (e) { /* なし */ }
+  }, []);
   var rtKind = useState('weekday'), editRt = useState(null);
   var newLink = useState({ name: '', url: '' });
   var fileRef = useRef(null);
@@ -238,11 +243,15 @@ export function Settings(props) {
       <label class="sr" for="imp">バックアップファイル</label><input id="imp" ref=${fileRef} type="file" accept="application/json,.json" class="sr" onChange=${onFile} />
     </div>
     <p class="muted" style="font-size:11px;margin:0">ダークモードは端末の設定に合わせて切り替わります。祝日は2025〜2027年に対応しています。</p>
+    <p class="muted" style="font-size:11px;margin:0">アプリの版:${appVer[0] || '—'}</p>
 
     ${bulkS[0] && (function () {
       var b = bulkS[0], p = b.parsed;
       function close() { bulkS[1](null); }
       function check() { bulkS[1]({ text: b.text, parsed: parseBulk(b.text) }); }
+      /* 確認画面で1件ずつ「時間割だけ/マンスリーにも出す」を切り替える */
+      function setAllMonth(hide) { bulkS[1]({ text: b.text, parsed: Object.assign({}, p, { events: p.events.map(function (x) { return Object.assign({}, x, { hideInMonth: hide }); }) }) }); }
+      function toggleMonth(e) { bulkS[1]({ text: b.text, parsed: Object.assign({}, p, { events: p.events.map(function (x) { return x === e ? Object.assign({}, x, { hideInMonth: !x.hideInMonth }) : x; }) }) }); }
       function addAll() {
         var dates = [];
         p.events.forEach(function (e) { if (dates.indexOf(e.date) === -1) dates.push(e.date); });
@@ -259,13 +268,15 @@ export function Settings(props) {
         <h2 class="h2" style="font-size:18px">予定をまとめて追加</h2>
         ${!p ? html`
           <label class="field" for="bulk-text">用意された文面を貼り付けてください<textarea id="bulk-text" class="input" rows="8" value=${b.text} onInput=${function (e) { bulkS[1]({ text: e.target.value, parsed: null }); }}></textarea></label>
-          <span class="muted" style="font-size:11px;line-height:1.6">次の画面で中身を確かめてから追加します。今ある予定や日記は変わりません。同じ予定がもうあれば足しません。</span>
+          <span class="muted" style="font-size:11px;line-height:1.6">次の画面で中身を確かめてから追加します。予定ごとに「時間割だけ」(マンスリーには出さない)か「マンスリーにも出す」かも、次の画面で押して切り替えられます。今ある予定や日記は変わりません。同じ予定がもうあれば足しません。</span>
           <div class="btns"><button class="btn sub" onClick=${close}>やめる</button><button class="btn" style=${b.text.trim() ? '' : 'opacity:.5'} onClick=${function () { if (b.text.trim()) check(); }}>確認する</button></div>`
         : html`
           ${p.errors.length > 0 && html`<div class="warnbox" role="alert"><span>${p.errors.map(function (x) { return html`<span style="display:block">${x}</span>`; })}</span></div>`}
+          ${p.events.length > 1 && html`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small sub" onClick=${function () { setAllMonth(true); }}>すべて時間割だけにする</button><button class="btn small sub" onClick=${function () { setAllMonth(false); }}>すべてマンスリーにも出す</button></div>`}
           ${Object.keys(byDate).sort().map(function (d) {
             return html`<div class="stack" style="gap:4px"><span class="h2" style="font-size:14px">${jpDate(d)}${p.workOff.indexOf(d) !== -1 ? '・仕事なしにする' : ''}</span>
-              ${byDate[d].map(function (e) { return html`<div style="display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:6px;padding:6px 0;border-top:1px solid var(--line-2);font-size:13px"><span class="num">${e.start}〜${e.end}</span><span><b>${e.title}</b>${e.hideInMonth && html`<span class="muted" style="font-size:11px;margin-left:6px">時間割だけ</span>`}${e.memo && html`<span class="muted" style="display:block;font-size:12px">${e.memo}</span>`}</span></div>`; })}
+              ${byDate[d].map(function (e) { return html`<div style="display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:6px;padding:6px 0;border-top:1px solid var(--line-2);font-size:13px"><span class="num">${e.start}〜${e.end}</span><span><b>${e.title}</b>${e.memo && html`<span class="muted" style="display:block;font-size:12px">${e.memo}</span>`}
+                <span style="display:block"><button class="chip" aria-pressed=${String(!e.hideInMonth)} aria-label=${e.title + (e.hideInMonth ? 'をマンスリーにも出す' : 'を時間割だけにする')} style="margin-top:4px;font-size:11px;padding:2px 10px" onClick=${function () { toggleMonth(e); }}>${e.hideInMonth ? '時間割だけ' : 'マンスリーにも出す'}</button></span></span></div>`; })}
             </div>`;
           })}
           <div class="btns"><button class="btn sub" onClick=${function () { bulkS[1]({ text: b.text, parsed: null }); }}>戻る</button><button class="btn" style=${p.events.length ? '' : 'opacity:.5'} onClick=${function () { if (p.events.length) addAll(); }}>${p.events.length}件を追加</button></div>`}
