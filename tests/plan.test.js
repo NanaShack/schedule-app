@@ -72,3 +72,10 @@ test('planItems: event with end == start gets 15 min', function () {
 test('planItems: event without end gets 15 min', function () {
   var i = evItem('10:00'); assert.equal(i.end, 615);
 });
+
+test('planItems marks events shown only in the timetable as faint', function () {
+  var d = emptyDay(MON);
+  d.events = [{ id: 'a', title: '移動', cat: 'idol', start: '06:30', end: '09:45', hideInMonth: true }, { id: 'b', title: 'ライブ', cat: 'idol', start: '18:00', end: '21:00' }];
+  var items = planItems(mk(), d).filter(function (x) { return x.src === 'event'; });
+  assert.deepEqual(items.map(function (x) { return [x.title, !!x.faint]; }), [['移動', true], ['ライブ', false]]);
+});

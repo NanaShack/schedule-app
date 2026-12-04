@@ -83,7 +83,7 @@ export function Timeline(props) {
         var cls = 'blk ' + (b.role === 'base' ? 'base' : act ? 'act' : 'plan') + (b.role === 'same' ? ' same' : '') + (b.role === 'inner' ? ' inner' : '') + (props.dashed && !act ? ' dashed' : '');
         var z = b.role === 'base' ? 1 : 2;
         var warn = col.warn && col.warn[it.key];
-        var style = (it.maybe ? 'opacity:.5;' : '') + '--c:' + color + ';--ink:' + inkFor(color) + ';top:' + top + 'px;height:' + hgt + 'px;left:' + b.left + 'px;width:' + Math.max(20, b.width) + 'px;z-index:' + z;
+        var style = (it.maybe || it.faint ? 'opacity:.5;' : '') + '--c:' + color + ';--ink:' + inkFor(color) + ';top:' + top + 'px;height:' + hgt + 'px;left:' + b.left + 'px;width:' + Math.max(20, b.width) + 'px;z-index:' + z;
         return html`<button class=${cls} style=${style} onClick=${function () { props.onBlock && props.onBlock(it, col.kind); }} aria-label=${it.title + ' ' + hm(it.start) + '〜' + hm(it.end)}>
           <b>${it.title}${warn && I.warn}${it.done && ' ✓'}</b>
           ${!props.compact && hgt >= 26 && html`<span>${hm(it.start)}–${hm(it.end)}</span>`}
@@ -93,7 +93,7 @@ export function Timeline(props) {
         var color = colorOf(cm, it.cat);
         var top = y(it.start), hgt = Math.max(8, (it.end - it.start) * PX);
         var x = L + CW + 4 + (bi % 2) * 0;
-        return html`<button class="band" style=${(it.maybe ? 'opacity:.5;' : '') + '--c:' + color + ';top:' + top + 'px;height:' + hgt + 'px;left:' + x + 'px;z-index:4'} aria-label=${it.title + ' ' + hm(it.start) + '〜' + hm(it.end)} onClick=${function () { props.onBlock && props.onBlock(it, col.kind); }}></button>
+        return html`<button class="band" style=${(it.maybe || it.faint ? 'opacity:.5;' : '') + '--c:' + color + ';top:' + top + 'px;height:' + hgt + 'px;left:' + x + 'px;z-index:4'} aria-label=${it.title + ' ' + hm(it.start) + '〜' + hm(it.end)} onClick=${function () { props.onBlock && props.onBlock(it, col.kind); }}></button>
           ${!props.compact && html`<span class="bandlabel" style=${'--c:' + color + ';top:' + top + 'px;right:' + (W - x + 4) + 'px;z-index:4'}>${it.title} ${hm(it.start)}</span>`}`;
       })}`;
     })}

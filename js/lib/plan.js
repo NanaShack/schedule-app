@@ -49,7 +49,7 @@ export function planItems(settings, day) {
     if (e.allDay || !e.start) return;
     var s = toMin(e.start), en = e.end ? toMin(e.end) : s;
     if (e.end && en < s) en += 1440; // 日付をまたぐ
-    items.push({ key: 'e:' + e.id, src: 'event', id: e.id, title: e.title, cat: e.cat, start: s, end: Math.max(en, s + 15), ky: e.ky, maybe: e.maybe });
+    items.push({ key: 'e:' + e.id, src: 'event', id: e.id, title: e.title, cat: e.cat, start: s, end: Math.max(en, s + 15), ky: e.ky, maybe: e.maybe, faint: !!e.hideInMonth }); /* 時間割だけの予定は薄く */
   });
   day.tasks.forEach(function (t) { if (t.start) items.push({ key: 't:' + t.id, src: 'task', id: t.id, title: t.title, cat: t.cat, start: toMin(t.start), end: toMin(t.end) || toMin(t.start) + (t.min || 30), done: t.done }); });
   items.forEach(function (it) { if (it.end <= it.start) it.end += 1440; });
