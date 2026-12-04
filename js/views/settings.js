@@ -4,6 +4,7 @@ import { FB_READY } from '../store.js';
 import { I, TagEditor, Sheet, Switch, Seg, CatChips } from '../ui/common.js';
 import * as NG from '../notes-github.js';
 import { parseBulk, applyBulk } from '../lib/bulk.js';
+import { APP_VERSION } from '../version.js';
 import { GoalSheet } from './sleeplog.js';
 const { html, useState, useRef, useEffect } = window.htmPreact;
 
@@ -243,7 +244,8 @@ export function Settings(props) {
       <label class="sr" for="imp">バックアップファイル</label><input id="imp" ref=${fileRef} type="file" accept="application/json,.json" class="sr" onChange=${onFile} />
     </div>
     <p class="muted" style="font-size:11px;margin:0">ダークモードは端末の設定に合わせて切り替わります。祝日は2025〜2027年に対応しています。</p>
-    <p class="muted" style="font-size:11px;margin:0">アプリの版:${appVer[0] || '—'}</p>
+    <p class="muted" style="font-size:11px;margin:0">アプリの版:${APP_VERSION}${appVer[0] && appVer[0] !== APP_VERSION ? '(保存されている版 ' + appVer[0] + ')' : ''}</p>
+    ${appVer[0] && appVer[0] !== APP_VERSION && html`<div class="warnbox" role="alert"><span>古いファイルと新しいファイルが混ざっているかもしれません。アプリを一度閉じて、開き直してください。</span></div>`}
 
     ${bulkS[0] && (function () {
       var b = bulkS[0], p = b.parsed;

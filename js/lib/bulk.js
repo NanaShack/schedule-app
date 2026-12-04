@@ -27,6 +27,12 @@ export function applyBulk(day, events, workOff) {
   d.events = d.events || [];
   events.forEach(function (e) {
     var same = d.events.filter(function (x) { return x.title === e.title && x.start === e.start; })[0];
+    if (same && e.was) {
+      /* 新しい名前の予定がもうあり、元の名前の予定も残っていたら(ダブり)、元のほうを消して1つにまとめる */
+      d.events = d.events.filter(function (x) { return !(x !== same && x.title === e.was && x.start === e.start); });
+      same.end = e.end; same.memo = e.memo; same.cat = e.cat; same.hideInMonth = !!e.hideInMonth;
+      return;
+    }
     if (same) { same.hideInMonth = !!e.hideInMonth; return; } /* もうあれば、マンスリーに出すかどうかだけ合わせる */
     var old = e.was && d.events.filter(function (x) { return x.title === e.was && x.start === e.start; })[0];
     if (old) { old.title = e.title; old.end = e.end; old.memo = e.memo; old.cat = e.cat; old.hideInMonth = !!e.hideInMonth; return; } /* "was" の名前の予定を新しい名前に置き換える */

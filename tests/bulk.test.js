@@ -80,3 +80,17 @@ test('"was" renames an existing event (same day and start) instead of adding a n
   // もう一度貼っても増えない(新しい名前で見つかる)
   assert.equal(applyBulk(out, r.events, false).events.length, 1);
 });
+
+test('"was": when both the old and the new name exist at the same start, the old duplicate is removed', function () {
+  var d = emptyDay('2026-12-11');
+  d.events.push({ id: 'long', title: 'スシロー渋谷駅前店', cat: 'idol', allDay: false, start: '11:00', end: '12:00', memo: '', tags: [], hideInMonth: true });
+  d.events.push({ id: 'short', title: 'スシロー', cat: 'idol', allDay: false, start: '11:00', end: '12:00', memo: '', tags: [] });
+  d.events.push({ id: 'other', title: '別の予定', cat: 'other', allDay: false, start: '11:00', end: '11:30', memo: '', tags: [] });
+  var r = parseBulk(JSON.stringify({ app: 'schedule-book-events', events: [
+    { date: '2026-12-11', title: 'スシロー', was: 'スシロー渋谷駅前店', start: '11:00', end: '12:00', memo: '渋谷駅前店', monthly: false }
+  ] }));
+  var out = applyBulk(d, r.events, false);
+  assert.deepEqual(out.events.map(function (e) { return e.id; }), ['short', 'other']);
+  var s = out.events[0];
+  assert.deepEqual([s.title, s.memo, s.hideInMonth], ['スシロー', '渋谷駅前店', true]);
+});
