@@ -66,3 +66,17 @@ test('pasting again updates the month setting of events that are already there',
   assert.equal(out.events[0].hideInMonth, true);
   assert.equal(out.events[0].memo, 'x'); // ほかは変えない
 });
+
+test('"was" renames an existing event (same day and start) instead of adding a new one', function () {
+  var d = emptyDay('2026-12-11');
+  d.events.push({ id: 'old', title: '出発(自宅→長野IC→上信越道)', cat: 'idol', allDay: false, start: '06:30', end: '09:45', memo: '凍結注意', tags: ['t'] });
+  var r = parseBulk(JSON.stringify({ app: 'schedule-book-events', events: [
+    { date: '2026-12-11', title: '出発→桶川加納IC', was: '出発(自宅→長野IC→上信越道)', start: '06:30', end: '09:45', memo: '自宅→長野IC→上信越道/凍結注意', monthly: false }
+  ] }));
+  var out = applyBulk(d, r.events, false);
+  assert.equal(out.events.length, 1);
+  var e = out.events[0];
+  assert.deepEqual([e.id, e.title, e.memo, e.hideInMonth, e.tags[0]], ['old', '出発→桶川加納IC', '自宅→長野IC→上信越道/凍結注意', true, 't']);
+  // もう一度貼っても増えない(新しい名前で見つかる)
+  assert.equal(applyBulk(out, r.events, false).events.length, 1);
+});

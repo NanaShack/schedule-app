@@ -71,9 +71,9 @@ export function Home(props) {
     </div>`;
   }
   function flowRow(it) {
-    var band = isBand(cm, it.cat), color = colorOf(cm, it.cat);
+    var band = isBand(cm, it.cat), color = it.faint ? '#9AA0A8' : colorOf(cm, it.cat); /* 時間割だけの予定はグレー */
     var evObj = it.src === 'event' ? showDay.events.filter(function (x) { return x.id === it.id; })[0] : null;
-    return html`<button class="evrow" style=${'--c:' + color + (it.maybe || it.faint ? ';opacity:.5' : band ? ';opacity:.55' : '')} onClick=${function () { openItem(it); }}>
+    return html`<button class="evrow" style=${'--c:' + color + (it.maybe ? ';opacity:.5' : band ? ';opacity:.55' : '')} onClick=${function () { openItem(it); }}>
       <span class="time">${fmtMin(it.start)}</span>
       <span class="body"><b>${it.title}</b><span>${fmtMin(it.start)}〜${fmtMin(it.end)}・${catName(cm, it.cat)}${it.done ? '・完了' : ''}</span>${evObj && html`<${TagPills} settings=${settings} ev=${evObj} />`}</span>
     </button>`;
