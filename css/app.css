@@ -194,3 +194,6 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.6; }
 
 /* 直していない通勤の実績の印 */
 .blk b .unfix { flex: none; font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--bad-bg); color: var(--bad); }
+
+/* 時間割の起床・就寝の線:押すとその日の睡眠の予定を変えられる */
+.mark .marktap { position: absolute; left: 0; top: -12px; pointer-events: auto; font-size: 10px; font-weight: 700; color: var(--accent); background: var(--surface); border: 1.5px solid var(--accent); border-radius: 999px; padding: 0 6px; white-space: nowrap; }

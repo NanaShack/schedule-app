@@ -1,4 +1,4 @@
-import { parse, toMin, isHoliday, isNatHoliday } from './date.js';
+import { parse, toMin, isHoliday, isNatHoliday, addDays } from './date.js';
 import { emptyDay } from './settings.js';
 import { canOverlap } from './cats.js';
 
@@ -61,11 +61,15 @@ export function actualItems(day) {
 export function findConflicts(cm, cand, others) {
   return others.filter(function (o) { return o.key !== cand.key && o.start < cand.end && cand.start < o.end && !canOverlap(cm, cand.cat, o.cat); });
 }
-export function goalFor(settings, date) {
+/* 睡眠の目標。days を渡すと、その日だけの睡眠の予定(day.sleepPlan = { wake, bed })があればそちらを使う。
+ * wake はその日の朝、bed はその日の夜(0時を過ぎてもよい)。min はその日の朝に終わる睡眠の長さ(前の夜の bed → この朝の wake) */
+export function goalFor(settings, date, days) {
   var g = isHoliday(date) ? settings.goal.holiday : settings.goal.weekday;
-  var b = toMin(g.bed), w = toMin(g.wake);
-  var m = w - b; if (m <= 0) m += 1440;
-  return { bed: g.bed, wake: g.wake, min: m, holiday: isHoliday(date) };
+  var sp = (days && days[date] && days[date].sleepPlan) || {};
+  var prev = (days && days[addDays(date, -1)] && days[addDays(date, -1)].sleepPlan) || {};
+  var wake = sp.wake || g.wake, bed = sp.bed || g.bed;
+  var m = toMin(wake) - toMin(prev.bed || g.bed); if (m <= 0) m += 1440;
+  return { bed: bed, wake: wake, min: m, holiday: isHoliday(date), planned: !!(sp.wake || sp.bed) };
 }
 export function taskStats(day) {
   var c = day.tasks.filter(function (t) { return t.kind === 'chore'; }), t = day.tasks.filter(function (x) { return x.kind !== 'chore'; });

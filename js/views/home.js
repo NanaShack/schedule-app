@@ -23,7 +23,7 @@ export function Home(props) {
   var turnS = useState(0), turn = turnS[0]; // おすすめの「ほかの」
   var t = todayStr(), day = getDay(s.days, t);
   var sl = sleepFor(s.days, t);
-  var goal = goalFor(settings, t);
+  var goal = goalFor(settings, t, s.days);
   var hour = new Date().getHours();
   var greet = hour < 5 ? 'こんばんは' : hour < 11 ? 'おはようございます' : hour < 18 ? 'こんにちは' : 'こんばんは';
   var works = workApplies(settings, day);

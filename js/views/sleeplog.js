@@ -47,7 +47,7 @@ export function SleepLog(props) {
   }
   var curAvg = avg(cur);
   var goalW = goalFor(settings, '2026-11-17').min, goalH = goalFor(settings, '2026-11-15').min;
-  var goalAvg = mode === 'year' ? (goalW * 5 + goalH * 2) / 7 : avg((range(mode, anchor) || []).map(function (d) { return goalFor(settings, d).min; })) || goalW;
+  var goalAvg = mode === 'year' ? (goalW * 5 + goalH * 2) / 7 : avg((range(mode, anchor) || []).map(function (d) { return goalFor(settings, d, s.days).min; })) || goalW;
   var last = sleepFor(s.days, t), lastPrev = sleepFor(s.days, addDays(t, -1));
   var beds = [], wakes = [], longest = null, shortest = null;
   (mode === 'year' ? [] : range(mode, anchor)).forEach(function (d) {

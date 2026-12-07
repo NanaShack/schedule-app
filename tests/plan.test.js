@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fillSettings, emptyDay } from '../js/lib/settings.js';
-import { planItems, commuteMode } from '../js/lib/plan.js';
+import { planItems, commuteMode, goalFor } from '../js/lib/plan.js';
 
 function mk(routines) {
   return fillSettings({
@@ -78,4 +78,21 @@ test('planItems marks events shown only in the timetable as faint', function () 
   d.events = [{ id: 'a', title: '移動', cat: 'idol', start: '06:30', end: '09:45', hideInMonth: true }, { id: 'b', title: 'ライブ', cat: 'idol', start: '18:00', end: '21:00' }];
   var items = planItems(mk(), d).filter(function (x) { return x.src === 'event'; });
   assert.deepEqual(items.map(function (x) { return [x.title, !!x.faint]; }), [['移動', true], ['ライブ', false]]);
+});
+
+test('goalFor: per-day sleep plan overrides the usual goal; without it nothing changes', function () {
+  var s = mk(); s.goal = { weekday: { bed: '23:00', wake: '06:30' }, holiday: { bed: '00:00', wake: '08:00' } };
+  var base = goalFor(s, '2026-12-11');
+  assert.deepEqual([base.wake, base.bed, base.min, !!base.planned], ['06:30', '23:00', 450, false]);
+  assert.deepEqual(goalFor(s, '2026-12-11', {}), base); // 予定がない日は今までどおり
+  var days = {
+    '2026-12-11': { sleepPlan: { wake: '05:45', bed: '00:30' } },
+    '2026-12-12': { sleepPlan: { wake: '06:45' } }
+  };
+  var g11 = goalFor(s, '2026-12-11', days);
+  assert.deepEqual([g11.wake, g11.bed, g11.planned], ['05:45', '00:30', true]);
+  assert.equal(g11.min, 405); // 前の夜(いつもの23:00)→ 5:45
+  var g12 = goalFor(s, '2026-12-12', days); // 土曜
+  assert.deepEqual([g12.wake, g12.bed], ['06:45', '00:00']);
+  assert.equal(g12.min, 375); // 前の夜 0:30 → 6:45
 });

@@ -104,7 +104,7 @@ export function Timeline(props) {
       var ci = mk.col || 0;
       var left = props.columns.length > 1 ? AREA_L + colW * ci : 46;
       var width = props.columns.length > 1 ? colW - 4 : W - 46 - 8;
-      return html`<div class=${'mark' + (mk.solid ? ' solid' : '')} style=${'top:' + y(mk.min) + 'px;left:' + left + 'px;width:' + width + 'px'}>${mk.label && html`<span>${mk.label}</span>`}</div>`;
+      return html`<div class=${'mark' + (mk.solid ? ' solid' : '')} style=${'top:' + y(mk.min) + 'px;left:' + left + 'px;width:' + width + 'px'}>${mk.label && (mk.tap && props.onMark ? html`<button class="marktap" aria-label=${mk.label + '(押すとこの日の睡眠の予定を変えられます)'} onClick=${function () { props.onMark(mk); }}>${mk.label} ✎</button>` : html`<span>${mk.label}</span>`)}</div>`;
     })}
     ${props.now != null && props.now >= h0 * 60 && props.now <= h1 * 60 && html`<div class="nowline" style=${'top:' + y(props.now) + 'px;left:40px;right:8px'}><span>いま ${hm(props.now)}</span></div>`}
   </div>`;
@@ -118,7 +118,7 @@ export function Timetable(props) {
   /* 予定の時刻のまま(直していない)通勤の実績に印 */
   acts.forEach(function (it) { var raw = day.actuals.filter(function (x) { return x.id === it.id; })[0]; if (raw && isUneditedCommute(settings, day, raw)) it.unedited = true; });
   var uneditedN = acts.filter(function (it) { return it.unedited; }).length;
-  var goal = goalFor(settings, date);
+  var goal = goalFor(settings, date, s.days);
   var isToday = date === todayStr(), isPast = date < todayStr();
   var nm = isToday ? nowMin() : null;
   var warn = {};
@@ -175,7 +175,9 @@ export function Timetable(props) {
   }
 
   var wakeMs = day.wake, bedMs = day.bed;
-  var marksPlan = [{ min: toMin(goal.wake), label: '起床（目標）' + goal.wake }, { min: bedGoal, label: '就寝（目標）' + goal.bed }];
+  /* 押すとその日だけの睡眠の予定を変えられる */
+  var tag = goal.planned ? '（この日）' : '（目標）';
+  var marksPlan = [{ min: toMin(goal.wake), label: '起床' + tag + goal.wake, tap: true }, { min: bedGoal, label: '就寝' + tag + goal.bed, tap: true }];
   var marksAct = [];
   var hasSegs = segsOf(day).length > 0, hasNextSegs = segsOf(getDay(s.days, addDays(date, 1))).length > 0;
   if (wakeMs && !hasSegs) marksAct.push({ min: clockOf(wakeMs), label: '起床 ' + hm(clockOf(wakeMs)), solid: true });
@@ -186,7 +188,7 @@ export function Timetable(props) {
     body = html`
       ${!workApplies(settings, day) && settings.work.days.indexOf(parse(date).getDay()) !== -1 && html`<div class="banner">この日は仕事の定例予定を外しています。<button class="btn small ghost" style="margin-left:6px" onClick=${function () { props.store.setDay(date, function (d) { d.workOff = false; return d; }); }}>仕事を入れる</button></div>`}
       ${hiddenRoutines.length > 0 && html`<div class="banner">${hiddenRoutines.map(function (h) { return html`<span style="margin-right:8px">外した型：${h.title} <button class="btn small ghost" onClick=${function () { restoreRoutine(h.id); }}>戻す</button></span>`; })}</div>`}
-      <${Timeline} cm=${cm} columns=${[{ items: plan, kind: 'plan', warn: warn }]} marks=${marksPlan} now=${nm} onBlock=${onBlock} />
+      <${Timeline} cm=${cm} columns=${[{ items: plan, kind: 'plan', warn: warn }]} marks=${marksPlan} now=${nm} onBlock=${onBlock} onMark=${function () { props.openSleepPlan(date); }} />
       <p class="muted" style="font-size:11px;margin:0">⚠ はルール上、重ならないほうがよい予定です。予定をタップすると編集できます。</p>`;
   } else if (props.sub === 'commute') {
     body = html`<${CommuteAnalysis} store=${props.store} />`;

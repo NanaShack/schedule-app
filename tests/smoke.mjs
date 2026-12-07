@@ -445,6 +445,43 @@ try {
     await pc.waitForSelector('text=データが少なめ', { state: 'detached' }).catch(() => {});
     await ctxC.close();
   }
+  // その日だけの睡眠の予定:マンスリー → その日の時間割 → 起床・就寝の線を押して変える(別コンテキスト)
+  {
+    const ctxP = await browser.newContext();
+    const pp = await ctxP.newPage();
+    await pp.clock.setFixedTime(new Date(2026, 11, 7, 12, 0, 0));
+    pp.on('pageerror', e => errors.push('pageerrorP: ' + e.message));
+    await pp.route('**/gstatic.com/**', r => r.abort());
+    await pp.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pp.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pp.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await pp.goto(url);
+    await pp.click('nav.nav button:has-text("マンスリー")');
+    await pp.click('button.cell[aria-label^="12月11日"]');
+    await pp.click('button:has-text("時間割を見る")');
+    await pp.click('.seg button:text-is("予定")');
+    await pp.click('button.marktap:has-text("起床")');
+    await pp.fill('#sp-wake', '05:45');
+    await pp.fill('#sp-bed', '00:30');
+    await pp.click('button:text-is("保存")');
+    await pp.waitForSelector('button.marktap:has-text("起床（この日）05:45")');
+    await pp.waitForSelector('button.marktap:has-text("就寝（この日）00:30")');
+    const sp = await pp.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-12-11'].sleepPlan);
+    if (JSON.stringify(sp) !== JSON.stringify({ wake: '05:45', bed: '00:30' })) fail('sleepPlan ' + JSON.stringify(sp));
+    // ほかの日は変わらない
+    await pp.click('button[aria-label="次の日"]').catch(() => {});
+    await pp.click('button.marktap:has-text("就寝")');
+    await pp.click('button:text-is("キャンセル")');
+    if (await pp.$('button.marktap:has-text("この日")')) fail('next day should keep the usual goal');
+    // 元に戻す
+    await pp.click('button[aria-label="前の日"]').catch(() => {});
+    await pp.click('button.marktap:has-text("起床")');
+    await pp.click('button:text-is("いつもの目標に戻す")');
+    await pp.waitForSelector('button.marktap:has-text("起床（目標）")');
+    const sp2 = await pp.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-12-11'].sleepPlan);
+    if (sp2) fail('sleepPlan should be removed');
+    await ctxP.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();

@@ -42,7 +42,7 @@ export function placeChores(chores, slots) {
 
 // 今日の空き時間。起床は記録があればその時刻、無ければ目標。帯(always)の予定では切らない
 export function todayFreeSlots(o) {
-  var cm = catMap(o.settings), day = getDay(o.days, o.date), g = goalFor(o.settings, o.date);
+  var cm = catMap(o.settings), day = getDay(o.days, o.date), g = goalFor(o.settings, o.date, o.days);
   var sl = sleepFor(o.days, o.date);
   var dayStart = sl && sl.wake ? clockOf(sl.wake) : toMin(g.wake);
   var dayEnd = toMin(g.bed);
