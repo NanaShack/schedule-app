@@ -34,6 +34,7 @@ export var DEFAULT_SETTINGS = {
   suggestLast: {},
   bookIncludeDone: false,
   dailyTasks: [{ id: 'dinner', title: '夕飯', min: 30, cat: 'life' }],
+  commuteAnalysis: { arriveBy: '08:30', ratio: 0.9 },
   wishes: [
     { id: 'w-walk', name: '散歩', min: 20, kind: 'move', phoneFree: true, prompt: '20分散歩に行きませんか' },
     { id: 'w-stretch', name: 'ストレッチ', min: 10, kind: 'move', phoneFree: true, prompt: 'ストレッチしませんか' }
@@ -73,6 +74,7 @@ export function fillSettings(s) {
     suggestLast: obj(s.suggestLast),
     bookIncludeDone: typeof s.bookIncludeDone === 'boolean' ? s.bookIncludeDone : false,
     dailyTasks: Array.isArray(s.dailyTasks) ? s.dailyTasks : d.dailyTasks,
+    commuteAnalysis: Object.assign(d.commuteAnalysis, obj(s.commuteAnalysis)),
     wishes: Array.isArray(s.wishes) ? s.wishes : d.wishes
   };
 }

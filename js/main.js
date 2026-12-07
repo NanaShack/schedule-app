@@ -118,7 +118,7 @@ function App() {
     else if (sh.type === 'record') sheetEl = html`<${RecordSheet} key=${'rc' + sh.kind + sh.date} kind=${sh.kind} days=${s.days} date=${sh.date} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'wish') sheetEl = html`<${WishSheet} key=${'ws' + (sh.item ? sh.item.id : 'new')} item=${sh.item} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'task') sheetEl = html`<${TaskSheet} key=${'tk' + (sh.task ? sh.task.id : 'new')} settings=${s.settings} days=${s.days} date=${sh.date} task=${sh.task} store=${store} toast=${toast} onClose=${close} />`;
-    else if (sh.type === 'actual') sheetEl = html`<${ActualSheet} settings=${s.settings} date=${sh.date} actual=${sh.actual} fromPlan=${sh.fromPlan} store=${store} toast=${toast} onClose=${close} />`;
+    else if (sh.type === 'actual') sheetEl = html`<${ActualSheet} settings=${s.settings} date=${sh.date} actual=${sh.actual} raw=${sh.actual ? ((s.days[sh.date] || {}).actuals || []).filter(function (x) { return x.id === sh.actual.id; })[0] : null} fromPlan=${sh.fromPlan} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'sleep') sheetEl = html`<${SleepSheet} key=${'sl' + sh.date} days=${s.days} date=${sh.date} opts=${sh.opts} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'work') sheetEl = html`<${WorkSheet} settings=${s.settings} date=${sh.date} store=${store} toast=${toast} onClose=${close} />`;
     else if (sh.type === 'routine') sheetEl = html`<${RoutineDaySheet} key=${'rd' + sh.item.key + sh.date} date=${sh.date} item=${sh.item} store=${store} toast=${toast} onClose=${close} />`;

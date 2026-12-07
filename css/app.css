@@ -191,3 +191,6 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.6; }
 /* 時間割の予定:開始と終了の線を濃くして境界をくっきり */
 .blk.plan, .blk.base, .blk.act { border-top: 2px solid color-mix(in srgb, var(--c) 65%, #000); border-bottom: 2px solid color-mix(in srgb, var(--c) 65%, #000); }
 .blk.plan.dashed, .blk.base.dashed { border-top-style: dashed; border-bottom-style: dashed; }
+
+/* 直していない通勤の実績の印 */
+.blk b .unfix { flex: none; font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--bad-bg); color: var(--bad); }

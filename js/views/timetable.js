@@ -4,6 +4,8 @@ import { getDay, workApplies, planItems, actualItems, findConflicts, goalFor } f
 import { segsOf, sleepBlocksFor, sleepFor, clockOf } from '../lib/sleep.js';
 import { koyanagiEventsFor } from '../lib/koyanagi.js';
 import { I, ART, Seg, DateNav } from '../ui/common.js';
+import { isUneditedCommute } from '../lib/commute.js';
+import { CommuteAnalysis } from './commute.js';
 const { html, useState, useEffect, useRef } = window.htmPreact;
 
 /* ---------- 時間割 ---------- */
@@ -86,7 +88,7 @@ export function Timeline(props) {
         var warn = col.warn && col.warn[it.key];
         var style = (it.maybe ? 'opacity:.5;' : '') + '--c:' + color + ';--ink:' + inkFor(color) + ';top:' + top + 'px;height:' + hgt + 'px;left:' + b.left + 'px;width:' + Math.max(20, b.width) + 'px;z-index:' + z;
         return html`<button class=${cls} style=${style} onClick=${function () { props.onBlock && props.onBlock(it, col.kind); }} aria-label=${it.title + ' ' + hm(it.start) + '〜' + hm(it.end)}>
-          <b>${it.title}${warn && I.warn}${it.done && ' ✓'}</b>
+          <b>${it.title}${warn && I.warn}${it.done && ' ✓'}${it.unedited && html`<span class="unfix">未修正</span>`}</b>
           ${!props.compact && hgt >= 40 && html`<span>${hm(it.start)}–${hm(it.end)}</span>`}
         </button>`;
       })}
@@ -113,6 +115,9 @@ export function Timetable(props) {
   var date = props.date, day = getDay(s.days, date);
   var showDay = Object.assign({}, day, { events: day.events.concat(koyanagiEventsFor(date, s.koyanagi)) }); /* 表示だけ。保存には使わない */
   var plan = planItems(settings, showDay), acts = actualItems(day);
+  /* 予定の時刻のまま(直していない)通勤の実績に印 */
+  acts.forEach(function (it) { var raw = day.actuals.filter(function (x) { return x.id === it.id; })[0]; if (raw && isUneditedCommute(settings, day, raw)) it.unedited = true; });
+  var uneditedN = acts.filter(function (it) { return it.unedited; }).length;
   var goal = goalFor(settings, date);
   var isToday = date === todayStr(), isPast = date < todayStr();
   var nm = isToday ? nowMin() : null;
@@ -183,10 +188,13 @@ export function Timetable(props) {
       ${hiddenRoutines.length > 0 && html`<div class="banner">${hiddenRoutines.map(function (h) { return html`<span style="margin-right:8px">外した型：${h.title} <button class="btn small ghost" onClick=${function () { restoreRoutine(h.id); }}>戻す</button></span>`; })}</div>`}
       <${Timeline} cm=${cm} columns=${[{ items: plan, kind: 'plan', warn: warn }]} marks=${marksPlan} now=${nm} onBlock=${onBlock} />
       <p class="muted" style="font-size:11px;margin:0">⚠ はルール上、重ならないほうがよい予定です。予定をタップすると編集できます。</p>`;
+  } else if (props.sub === 'commute') {
+    body = html`<${CommuteAnalysis} store=${props.store} />`;
   } else if (props.sub === 'actual') {
     var sl = sleepFor(s.days, date);
     var segsHere = segsOf(day).filter(function (g) { return g.bed; }).sort(function (a, b) { return a.bed - b.bed; });
     body = html`
+      ${uneditedN > 0 && html`<div class="banner">直していない通勤が${uneditedN}件あります。「未修正」の通勤を押して、実際に出た時刻と着いた時刻に直してください。</div>`}
       <button class="card tight" style="border:none;text-align:left;gap:6px" onClick=${function () { props.openSleep(date); }}>
         <span class="between"><span class="label">この日の睡眠（前の夜〜朝）</span><span style="font-size:12px;color:var(--accent);font-weight:700">${segsHere.length || sl ? '編集' : '手で入力'} ›</span></span>
         ${sl ? html`<span style="font-size:13px"><span class="num" style="font-size:18px;font-weight:600">${dur(sl.min)}</span>${sl.wakeUps ? html`<span class="muted" style="margin-left:8px">途中で起きた ${sl.wakeUps}回（${dur(sl.awake)}）</span>` : ''}</span>` : html`<span class="muted" style="font-size:12px">${segsHere.length ? '起きた時刻を記録すると計算されます' : 'まだ記録がありません'}</span>`}
@@ -246,9 +254,9 @@ export function Timetable(props) {
 
   return html`<div class="app">
     <${DateNav} date=${date} onChange=${props.setDate} onGear=${props.onGear} />
-    <${Seg} label="表示" value=${props.sub} onChange=${props.setSub} options=${[['plan', '予定'], ['actual', '実績'], ['compare', '比較']]} />
+    <${Seg} label="表示" value=${props.sub} onChange=${props.setSub} options=${[['plan', '予定'], ['actual', '実績'], ['compare', '比較'], ['commute', '通勤']]} />
     ${body}
-    ${props.sub !== 'compare' && html`<button class="fab" aria-label=${props.sub === 'plan' ? '予定を追加' : '実績を記録'} onClick=${function () { props.sub === 'plan' ? props.onNewEvent(date) : props.openActual(date, null, null); }}>${I.plus}</button>`}
+    ${props.sub !== 'compare' && props.sub !== 'commute' && html`<button class="fab" aria-label=${props.sub === 'plan' ? '予定を追加' : '実績を記録'} onClick=${function () { props.sub === 'plan' ? props.onNewEvent(date) : props.openActual(date, null, null); }}>${I.plus}</button>`}
   </div>`;
 }
 

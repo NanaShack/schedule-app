@@ -387,6 +387,64 @@ try {
     if (JSON.stringify(ev11) !== JSON.stringify([['既存の予定', false], ['出発', true], ['卒業公演', false]])) fail('toggle result ' + JSON.stringify(ev11));
     await ctxB.close();
   }
+  // 通勤の分析:未修正の印 → 実績編集で直す(タグ・メモ)→ 通勤の分析画面(別コンテキスト、2026-12-07 月 19:00)
+  {
+    const ctxC = await browser.newContext();
+    const pc = await ctxC.newPage();
+    await pc.clock.install({ time: new Date(2026, 11, 7, 19, 0, 0) });
+    pc.on('pageerror', e => errors.push('pageerrorC: ' + e.message));
+    await pc.route('**/gstatic.com/**', r => r.abort());
+    await pc.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pc.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pc.addInitScript(() => {
+      if (localStorage.getItem('seededC')) return;
+      localStorage.setItem('seededC', '1');
+      localStorage.setItem('schedule-book-local', '1');
+      const days = {};
+      const go = [['2026-11-24', '07:45', '08:22', []], ['2026-11-25', '07:50', '08:31', ['delay']], ['2026-11-26', '07:40', '08:15', []], ['2026-11-27', '07:48', '08:25', []], ['2026-11-30', '07:52', '08:27', []], ['2026-12-01', '07:46', '08:40', ['detour']]];
+      go.forEach(([d, a, b, tags]) => { days[d] = { date: d, events: [], tasks: [], actuals: [{ id: 'g' + d, link: 'c:go', title: '通勤(行き・車)', cat: 'commute', start: a, end: b, auto: true, edited: true, commuteTags: tags }] }; });
+      // 今日:自動で入ったまま(予定どおり)の行きと、通勤以外の実績
+      days['2026-12-07'] = { date: '2026-12-07', events: [], tasks: [], actuals: [
+        { id: 'auto-c:go', link: 'c:go', title: '通勤(行き・車)', cat: 'commute', start: '07:50', end: '08:30', auto: true },
+        { id: 'gym', link: null, title: 'ジム', cat: 'other', start: '20:00', end: '20:30' }
+      ], autoOff: ['c:back', 'work'] };
+      const settings = { work: { days: [1, 2, 3, 4, 5], start: '08:30', end: '17:30', skipHoliday: true }, commute: { car: { go: 40, back: 40 }, train: { go: 60, back: 60 }, default: 'car' } };
+      localStorage.setItem('schedule-book-v1', JSON.stringify({ settings, days }));
+    });
+    await pc.goto(url);
+    await pc.click('nav.nav button:has-text("時間割")');
+    await pc.click('.seg button:has-text("実績")');
+    await pc.waitForSelector('text=直していない通勤が1件あります');
+    await pc.waitForSelector('[aria-label^="通勤(行き・車)"] .unfix');
+    // 通勤以外の実績にはメモ欄が出ない
+    await pc.click('[aria-label^="ジム"]');
+    if (await pc.$('#ac-note')) fail('memo field shown for a non-commute actual');
+    await pc.click('button:text-is("キャンセル")');
+    // 通勤を直す:タグとメモ
+    await pc.click('[aria-label^="通勤(行き・車)"]');
+    await pc.fill('#ac-start', '07:44');
+    await pc.click('.chips button:has-text("渋滞・遅延")');
+    await pc.fill('#ac-note', 'コンビニに寄った');
+    await pc.click('button:text-is("保存")');
+    const a = await pc.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-12-07'].actuals.filter(x => x.id === 'auto-c:go')[0]);
+    if (!(a.edited === true && a.start === '07:44' && JSON.stringify(a.commuteTags) === '["delay"]' && a.note === 'コンビニに寄った')) fail('commute edit ' + JSON.stringify(a));
+    const gym = await pc.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-12-07'].actuals.filter(x => x.id === 'gym')[0]);
+    if ('commuteTags' in gym || 'note' in gym || 'edited' in gym) fail('non-commute actual changed ' + JSON.stringify(gym));
+    if (await pc.$('.unfix')) fail('unfix mark remained after editing');
+    // 通勤の分析
+    await pc.click('.seg button:has-text("通勤")');
+    await pc.waitForSelector('text=行き・車');
+    const body = await pc.textContent('body');
+    if (!body.includes('6件')) fail('analysis count (detour excluded by default) ' + body.match(/\d+件/g));
+    if (!body.includes('までに出れば、90%の日は8:30に間に合う')) fail('analysis lacks departBy line');
+    if ((await pc.$$('svg[aria-label$="散布図"] circle')).length !== 6) fail('scatter points');
+    await pc.click('text=寄り道も含める');
+    await pc.waitForFunction(() => document.querySelectorAll('svg[aria-label$="散布図"] circle').length === 7);
+    await pc.click('text=渋滞・遅延を除く');
+    await pc.waitForFunction(() => document.querySelectorAll('svg[aria-label$="散布図"] circle').length === 5);
+    await pc.waitForSelector('text=データが少なめ', { state: 'detached' }).catch(() => {});
+    await ctxC.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();

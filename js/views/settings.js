@@ -142,6 +142,12 @@ export function Settings(props) {
       })}
       <${Seg} label="ふだんの通勤" value=${settings.commute.default} onChange=${function (v) { upd(function (st) { st.commute.default = v; return st; }); }} options=${[['car', 'ふだんは車'], ['train', 'ふだんは電車・徒歩']]} />
       <span class="muted" style="font-size:12px;line-height:1.6">仕事がある日の時間割に、仕事の前後の通勤が入ります。「電車・徒歩」は行きが電車、帰りが徒歩です。日ごとの通勤は、ホームか時間割の通勤をタップすると変えられます。</span>
+      <div class="stack" style="gap:6px;border-top:1px solid var(--line-2);padding-top:10px">
+        <span style="font-size:13px;font-weight:700">通勤の分析</span>
+        <div class="between"><label for="ca-arrive" style="font-size:13px">目標の到着時刻</label><input id="ca-arrive" type="time" class="timein" value=${settings.commuteAnalysis.arriveBy} onChange=${function (e) { var v = e.target.value; if (v) upd(function (st) { st.commuteAnalysis.arriveBy = v; return st; }); }} /></div>
+        <div class="between"><label for="ca-ratio" style="font-size:13px">間に合わせたい日の割合</label><select id="ca-ratio" class="input" style="width:auto" value=${String(settings.commuteAnalysis.ratio)} onChange=${function (e) { var v = +e.target.value; upd(function (st) { st.commuteAnalysis.ratio = v; return st; }); }}>${[0.8, 0.9, 0.95].map(function (r) { return html`<option value=${String(r)} selected=${settings.commuteAnalysis.ratio === r}>${Math.round(r * 100)}%</option>`; })}</select></div>
+        <span class="muted" style="font-size:11px;line-height:1.6">時間割の「通勤」で、「この時刻までに出れば○%の日は○時に間に合う」を出すときに使います。</span>
+      </div>
     </div>
 
     <span class="section-title">毎日のやること</span>
