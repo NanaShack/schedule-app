@@ -64,7 +64,7 @@ export function KoyanagiSheet(props) {
             <input id=${'ky-e' + i} type="time" class="timein" value=${s.end || ''} onChange=${function (e) { setSlot(i, 'end', e.target.value); }} />
             <span class="muted" style="font-size:11px">時間は分かれば入れます</span>
           </div>`}
-          <label class="field" for=${'ky-n' + i}>内容<input id=${'ky-n' + i} class="input" value=${s.note || ''} onInput=${function (e) { setSlot(i, 'note', e.target.value); }} placeholder=${s.type === 'announce' ? '例：LOLチーム発表' : s.type === 'scrim' ? '例：1日目' : '例：本戦'} /></label>
+          <label class="field" for=${'ky-n' + i}>内容<input id=${'ky-n' + i} class="input" value=${s.note || ''} onInput=${function (e) { setSlot(i, 'note', e.target.value); }} placeholder=${s.type === 'announce' ? '例：LOLチーム発表' : s.type === 'scrim' ? '例：1日目' : s.type === 'serverjoin' ? '例：初参加' : s.type === 'server' ? '例：シーズン2' : '例：本戦'} /></label>
           ${s.type === 'announce' && html`<label class="field" for=${'ky-c' + i}>チャンネル<input id=${'ky-c' + i} class="input" value=${s.channel || ''} onInput=${function (e) { setSlot(i, 'channel', e.target.value); }} placeholder="例：運営チャンネル" /></label>`}
         </div>`;
       })}

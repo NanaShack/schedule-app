@@ -482,6 +482,40 @@ try {
     if (sp2) fail('sleepPlan should be removed');
     await ctxP.close();
   }
+  // 大型鯖:鯖オープン(期間)と鯖参加。カレンダーのマスには参加だけ★、時間割には両方(別コンテキスト)
+  {
+    const ctxG = await browser.newContext();
+    const pg = await ctxG.newPage();
+    await pg.clock.setFixedTime(new Date(2026, 11, 10, 12, 0, 0));
+    pg.on('pageerror', e => errors.push('pageerrorG: ' + e.message));
+    await pg.route('**/gstatic.com/**', r => r.abort());
+    await pg.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pg.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pg.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
+    await pg.goto(url);
+    await pg.click('nav.nav button:has-text("マンスリー")');
+    await pg.click('button:text-is("イベント")');
+    await pg.click('button:has-text("＋ イベントを追加")');
+    await pg.fill('#ky-name', 'ストグラ');
+    await pg.click('.seg[aria-label="状態"] button:text-is("出場決定")');
+    await pg.click('button:has-text("＋ 日時を追加")');
+    await pg.selectOption('#ky-t0', 'server');
+    await pg.fill('#ky-d0', '2026-12-14'); await pg.fill('#ky-de0', '2026-12-20');
+    await pg.fill('#ky-s0', '20:00'); await pg.fill('#ky-e0', '02:00');
+    await pg.click('button:has-text("＋ 日時を追加")');
+    await pg.selectOption('#ky-t1', 'serverjoin');
+    await pg.fill('#ky-d1', '2026-12-16'); await pg.fill('#ky-s1', '21:00');
+    await pg.click('.sheet button:text-is("保存"), [role=dialog] button:text-is("保存")');
+    await pg.waitForSelector('text=鯖オープン');
+    await pg.click('button:text-is("予定")');
+    const c16 = await pg.textContent('button.cell[aria-label^="12月16日"]'), c15 = await pg.textContent('button.cell[aria-label^="12月15日"]');
+    if (!c16.includes('★ストグラ(鯖参加)') || c15.includes('ストグラ')) fail('server cells 16:' + c16 + ' 15:' + c15);
+    await pg.click('button.cell[aria-label^="12月16日"]');
+    await pg.click('button:has-text("時間割を見る")');
+    await pg.waitForSelector('[aria-label^="ストグラ(鯖参加)"]');
+    await pg.waitForSelector('text=ストグラ(鯖オープン)');
+    await ctxG.close();
+  }
   // やりたいことと空き時間の誘い(別コンテキスト、7:00 固定)
   {
     const ctx3 = await browser.newContext();
