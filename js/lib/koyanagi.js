@@ -2,12 +2,13 @@ import { toMin, hm2, parse, DOW } from './date.js';
 
 /* 小柳イベント帳:イベントの日時を、その日の「配信予定」の予定(保存しない仮の予定)に変える */
 export var SLOT_TYPES = [['tournament', '大会'], ['live', 'ライブ'], ['main', '本番'], ['serverjoin', '鯖参加'], ['server', '鯖オープン'], ['scrim', 'スクリム'], ['announce', '告知']];
-/* 大型鯖:鯖オープン(鯖が開いている日。期間で入れる)と鯖参加(実際に参加する日)。終わりの時刻がなければ3時間 */
+/* 大型鯖:鯖オープン(鯖が開いている日。期間で入れる)と鯖参加(実際に参加する日)。終わりの時刻がなければ3時間。
+ * マンスリーには出さず(イベント一覧にまとめる)、時間割とホームの今日の流れにだけ出す */
 var SERVER_TYPES = ['server', 'serverjoin'];
 /* 時間を決めない種類(時間割では時間なしの予定として出す) */
 export var NO_TIME_TYPES = ['scrim'];
 /* 本番にあたる種類。出場決定のものはマンスリーのカレンダーにも出す */
-export var MAIN_TYPES = ['tournament', 'live', 'main', 'serverjoin'];
+export var MAIN_TYPES = ['tournament', 'live', 'main'];
 export function slotTypeName(t) { var x = SLOT_TYPES.filter(function (o) { return o[0] === t; })[0]; return x ? x[1] : ''; }
 
 /* 日付の幅:endDate があり、開始日より後ならその期間の毎日。なければ1日だけ */
@@ -28,7 +29,7 @@ export function koyanagiEventsFor(date, items) {
       var isMain = MAIN_TYPES.indexOf(sl.type) !== -1;
       if (start && !end) end = hm2(toMin(start) + (SERVER_TYPES.indexOf(sl.type) !== -1 ? 180 : isMain ? 120 : 60));
       out.push({ id: 'ky:' + ev.id + ':' + sl.id + (ranged ? ':' + date : ''), title: title, cat: 'stream', tags: ['tag-koyanagi'], allDay: !start,
-        start: start, end: end, maybe: ev.status === 'maybe', kyMain: isMain && ev.status === 'confirmed', ky: { eventId: ev.id } });
+        start: start, end: end, maybe: ev.status === 'maybe', kyMain: isMain && ev.status === 'confirmed', kyServer: SERVER_TYPES.indexOf(sl.type) !== -1, ky: { eventId: ev.id } });
     });
   });
   return out;

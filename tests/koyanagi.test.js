@@ -107,18 +107,18 @@ test('endDate before the start date (or missing) means a single day; list text s
   assert.equal(slotText({ type: 'tournament', date: '2026-12-19', endDate: '2026-12-21', start: '19:00' }), '12/19(土)〜12/21(月) 19:00〜');
 });
 
-test('大型鯖: 鯖オープン is a ranged background item (not on the calendar); 鯖参加 is a main item (★ when confirmed)', function () {
+test('大型鯖: 鯖オープン(期間)と鯖参加はマンスリーに出さない(★なし)。時間割用の予定には出る', function () {
   var items = [{ id: 'g', name: 'ストグラ', status: 'confirmed', slots: [
     { id: 'o', type: 'server', date: '2026-12-14', endDate: '2026-12-20', start: '20:00', end: '02:00' },
     { id: 'j', type: 'serverjoin', date: '2026-12-16', start: '21:00', end: '01:00', note: '初参加' }
   ] }];
   var d16 = koyanagiEventsFor('2026-12-16', items);
-  assert.deepEqual(d16.map(function (e) { return [e.title, e.start, e.end, e.kyMain]; }), [
-    ['ストグラ(鯖オープン)', '20:00', '02:00', false],
-    ['ストグラ(鯖参加・初参加)', '21:00', '01:00', true]
+  assert.deepEqual(d16.map(function (e) { return [e.title, e.start, e.end, e.kyMain, e.kyServer]; }), [
+    ['ストグラ(鯖オープン)', '20:00', '02:00', false, true],
+    ['ストグラ(鯖参加・初参加)', '21:00', '01:00', false, true]
   ]);
   assert.equal(koyanagiEventsFor('2026-12-19', items).length, 1); // 期間中は毎日オープン
-  assert.deepEqual(calendarEvents(d16).map(function (e) { return e.title; }), ['ストグラ(鯖参加・初参加)']); // カレンダーのマスは参加だけ
+  assert.deepEqual(calendarEvents(d16), []); // カレンダーのマスには出さない
   var noTime = koyanagiEventsFor('2026-12-14', [{ id: 'h', name: 'X鯖', status: 'confirmed', slots: [{ id: 'p', type: 'serverjoin', date: '2026-12-14', start: '21:00' }] }])[0];
   assert.equal(noTime.end, '00:00'); // 終わりがなければ3時間
 });

@@ -509,8 +509,9 @@ try {
     await pg.waitForSelector('text=鯖オープン');
     await pg.click('button:text-is("予定")');
     const c16 = await pg.textContent('button.cell[aria-label^="12月16日"]'), c15 = await pg.textContent('button.cell[aria-label^="12月15日"]');
-    if (!c16.includes('★ストグラ(鯖参加)') || c15.includes('ストグラ')) fail('server cells 16:' + c16 + ' 15:' + c15);
+    if (c16.includes('ストグラ') || c15.includes('ストグラ')) fail('server items should not be in month cells 16:' + c16 + ' 15:' + c15);
     await pg.click('button.cell[aria-label^="12月16日"]');
+    if ((await pg.textContent('body')).includes('ストグラ(鯖')) fail('server items should not be in the month day list');
     await pg.click('button:has-text("時間割を見る")');
     await pg.waitForSelector('[aria-label^="ストグラ(鯖参加)"]');
     await pg.waitForSelector('text=ストグラ(鯖オープン)');
