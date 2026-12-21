@@ -9,6 +9,7 @@ const { html, useState } = window.htmPreact;
 export function ActualSheet(props) {
   var settings = props.settings, cm = catMap(settings);
   var a = props.actual, p = props.fromPlan;
+  var gap = !!(p && p.src === 'gap'); /* 記録なしの時間から開いたとき:時刻だけ入れておく(予定ではない) */
   var init = a ? { title: a.title, cat: a.cat, start: hm2(a.start), end: hm2(a.end) } : p ? { title: p.title, cat: p.cat, start: hm2(p.start), end: hm2(p.end) } : { title: '', cat: 'other', start: hm2(Math.max(0, nowMin() - 60)), end: hm2(nowMin()) };
   /* 通勤のメモ(タグと自由入力)。もとの実績は actualItems では落ちるので props.raw から読む */
   var raw = props.raw || {};
@@ -17,7 +18,7 @@ export function ActualSheet(props) {
   var f = useState(init), v = f[0], set = function (k, val) { var n = Object.assign({}, v); n[k] = val; f[1](n); };
   var del = useState(false);
   /* 予定との差(家事・ToDo をチェックして入った実績は予定の時刻を覚えている) */
-  var planS = raw.planStart || (p ? hm2(p.start) : null), planE = raw.planEnd || (p ? hm2(p.end) : null);
+  var planS = raw.planStart || (p && !gap ? hm2(p.start) : null), planE = raw.planEnd || (p && !gap ? hm2(p.end) : null);
   var diff = planS && planE ? actualDiff({ start: v.start, end: v.end, planStart: planS, planEnd: planE }) : null;
   function nowBtn(k, label) { return html`<button class="nowbtn" aria-label=${label + 'をいまの時刻にする'} onClick=${function () { set(k, hm2(nowMin())); }}>いま</button>`; }
   function save() {
@@ -32,7 +33,7 @@ export function ActualSheet(props) {
       if (a) d.actuals.forEach(function (x) { if (x.id === a.id) { x.title = v.title.trim(); x.cat = v.cat; x.start = v.start; x.end = v.end; x.edited = true; commuteMemo(x); } });
       else {
         var na = { id: uid(), link: p ? p.key : null, title: v.title.trim(), cat: v.cat, start: v.start, end: v.end, edited: true };
-        if (p) { na.planStart = hm2(p.start); na.planEnd = hm2(p.end); }
+        if (p && !gap) { na.planStart = hm2(p.start); na.planEnd = hm2(p.end); }
         d.actuals.push(commuteMemo(na));
         if (p && p.src === 'task') d.tasks.forEach(function (t) { if (t.id === p.id) { t.done = true; t.doneAt = Date.now(); } });
       }

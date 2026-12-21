@@ -6,6 +6,7 @@ import { koyanagiEventsFor } from '../lib/koyanagi.js';
 import { I, ART, Seg, DateNav } from '../ui/common.js';
 import { isUneditedCommute } from '../lib/commute.js';
 import { CommuteAnalysis } from './commute.js';
+import { EveningCard } from '../ui/evening.js';
 const { html, useState, useEffect, useRef } = window.htmPreact;
 
 /* ---------- 時間割 ---------- */
@@ -205,6 +206,7 @@ export function Timetable(props) {
           return html`<span class="num" style="font-size:12px;color:var(--fg-2)">${i + 1}回目　${hm(clockOf(g.bed))} → ${g.wake ? hm(clockOf(g.wake)) + '（' + dur((g.wake - g.bed) / 60000) + '）' : '睡眠中'}</span>`;
         })}</span>`}
       </button>
+      ${isPast && html`<${EveningCard} store=${props.store} date=${date} title="仕事のあと〜就寝" open=${true} openActual=${props.openActual} openSleep=${props.openSleep} />`}
       ${pending.length > 0 && html`<div class="card tight">
         <div class="between"><span class="label">まだ記録していない予定</span><button class="btn small" onClick=${recordAllAsPlanned}>すべて予定どおり</button></div>
         ${pending.map(function (p) {

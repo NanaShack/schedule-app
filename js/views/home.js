@@ -7,6 +7,7 @@ import { isOffDay, setDayType, SLOTS, slotOf, dueInbox, progress } from '../lib/
 import { TaskRow, QuickAdd, addQuickTodo, linkedActual, isSameDay, moveTask } from '../ui/tasks.js';
 import { PinnedMemos, MemoCard } from '../ui/memos.js';
 import { ShopQuick } from './shopping.js';
+import { EveningCard } from '../ui/evening.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
 import { todayFreeSlots } from '../lib/free.js';
 import { bigSlot, pickOne, remainingSlot, takenKeys } from '../lib/suggest.js';
@@ -193,6 +194,7 @@ export function Home(props) {
     ${off && html`<${ShopQuick} store=${props.store} toast=${props.toast} onOpen=${props.onShopping} />`}
     ${scheduleCard}
     <${RecordsCard} store=${props.store} toast=${props.toast} openSleep=${props.openSleep} openRecord=${props.openRecord} onHealth=${props.onHealth} sl=${sl} goal=${goal} day=${day} ySteps=${ySteps} />
+    <${EveningCard} store=${props.store} date=${yDate} title="昨日の夜の使い方(仕事のあと〜就寝)" openActual=${props.openActual} openSleep=${props.openSleep} />
     <${MemoCard} store=${props.store} toast=${props.toast} />
     ${pick && html`<div class="card" style="gap:8px">
       <div class="between"><span class="h2">今日のおすすめ</span><button class="btn small ghost" style="padding:4px 12px" onClick=${function () { turnS[1](turn + 1); }}>ほかの</button></div>

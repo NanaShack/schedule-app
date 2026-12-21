@@ -848,6 +848,42 @@ try {
     if (await py.$('.yleft')) fail('leftovers not closed');
     await ctxY.close();
   }
+  // 次の日のホームに、前の日の仕事のあと〜就寝の使い方。記録なしを押すと、その時間を入れた実績の入力が開く(2026-12-22 火 8:00)
+  {
+    const ctxE = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const pe = await ctxE.newPage();
+    await pe.clock.install({ time: new Date(2026, 11, 22, 8, 0, 0) });
+    pe.on('pageerror', e => errors.push('pageerrorE: ' + e.message));
+    await pe.route('**/gstatic.com/**', r => r.abort());
+    await pe.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pe.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pe.addInitScript(() => {
+      localStorage.setItem('schedule-book-local', '1');
+      if (localStorage.getItem('seededE')) return;
+      localStorage.setItem('seededE', '1');
+      localStorage.setItem('schedule-book-v1', JSON.stringify({ days: {
+        '2026-12-21': { date: '2026-12-21', events: [], tasks: [], actuals: [
+          { id: 'b', link: 'c:back', title: '通勤(帰り・車)', cat: 'commute', start: '18:00', end: '18:50', edited: true },
+          { id: 'x', link: null, title: '夕飯', cat: 'life', start: '19:00', end: '19:40' }] },
+        '2026-12-22': { date: '2026-12-22', events: [], tasks: [], actuals: [], sleeps: [{ id: 's', bed: new Date(2026, 11, 21, 23, 30).getTime(), wake: new Date(2026, 11, 22, 7, 0).getTime() }] }
+      } }));
+    });
+    await pe.goto(url);
+    const card = 'section[aria-label="昨日の夜の使い方(仕事のあと〜就寝)"]';
+    await pe.waitForSelector(card);
+    const txt = await pe.textContent(card);
+    if (!txt.includes('18:50 → 23:30') || !txt.includes('生活 40分') || !txt.includes('記録なし 4時間')) fail('evening card ' + txt);
+    await pe.click(card + ' summary');
+    await pe.click(card + ' button[aria-label="19:40〜23:30に何をしたか入れる"]');
+    if ((await pe.inputValue('#ac-start')) !== '19:40' || (await pe.inputValue('#ac-end')) !== '23:30') fail('gap not prefilled');
+    await pe.fill('#ac-title', '勉強');
+    await pe.fill('#ac-end', '21:00');
+    await pe.click('button.btn:text-is("保存")');
+    await pe.waitForFunction((c) => document.querySelector(c).textContent.includes('その他 1時間20分'), card);
+    const a = await pe.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-12-21'].actuals.filter(x => x.title === '勉強')[0]);
+    if (!a || a.start !== '19:40' || a.end !== '21:00' || a.planStart) fail('gap actual ' + JSON.stringify(a));
+    await ctxE.close();
+  }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');
