@@ -811,6 +811,43 @@ try {
     }
     await ctxH.close();
   }
+  // 昨日チェックし忘れたもの:翌日の朝もホームに出て、昨日の分としてチェック・今日に回す・閉じるができる(2026-12-21 月 9:00)
+  {
+    const ctxY = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const py = await ctxY.newPage();
+    await py.clock.install({ time: new Date(2026, 11, 21, 9, 0, 0) });
+    py.on('pageerror', e => errors.push('pageerrorY: ' + e.message));
+    await py.route('**/gstatic.com/**', r => r.abort());
+    await py.route('**/fonts.googleapis.com/**', r => r.abort());
+    await py.route('**/fonts.gstatic.com/**', r => r.abort());
+    await py.addInitScript(() => {
+      localStorage.setItem('schedule-book-local', '1');
+      if (localStorage.getItem('seededY')) return;
+      localStorage.setItem('seededY', '1');
+      localStorage.setItem('schedule-book-v1', JSON.stringify({ days: { '2026-12-20': { date: '2026-12-20', events: [], tasks: [
+        { id: 'y1', kind: 'chore', title: '皿洗い', cat: 'house', min: 15, start: '21:00', end: '21:15', done: false, doneAt: null },
+        { id: 'y2', kind: 'todo', title: '返信する', cat: 'other', start: null, end: null, done: false, doneAt: null },
+        { id: 'y3', kind: 'todo', title: '済んだこと', cat: 'other', start: null, end: null, done: true, doneAt: new Date(2026, 11, 20, 12, 0).getTime() }
+      ], actuals: [] } } }));
+    });
+    const store = () => py.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')));
+    await py.goto(url);
+    await py.waitForSelector('.yleft');
+    const ytxt = await py.textContent('.yleft');
+    if (!ytxt.includes('皿洗い') || !ytxt.includes('返信する') || ytxt.includes('済んだこと')) fail('yesterday leftovers ' + ytxt);
+    await py.click('.yleft button[aria-label="皿洗いを完了にする"]');
+    let y = (await store()).days['2026-12-20'];
+    const dish = y.tasks.filter(t => t.id === 'y1')[0];
+    if (!dish.done || !y.actuals.some(a => a.link === 't:y1' && a.start === '21:00' && a.end === '21:15')) fail('yesterday check ' + JSON.stringify(y));
+    await py.waitForSelector('.yleft button[aria-label="皿洗いを未完了に戻す"]'); // チェックしたものも残って、戻せる
+    await py.click('.yleft button[aria-label="返信するを今日に回す"]');
+    let all = await store();
+    if (all.days['2026-12-20'].tasks.some(t => t.title === '返信する')) fail('moved task stays yesterday');
+    if (!all.days['2026-12-21'].tasks.some(t => t.title === '返信する' && !t.done)) fail('moved task not today');
+    await py.click('.yleft button:text-is("閉じる")');
+    if (await py.$('.yleft')) fail('leftovers not closed');
+    await ctxY.close();
+  }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');

@@ -258,3 +258,5 @@ details.fold > summary::-webkit-details-marker { display: none; }
 .timeset { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .nowbtn { border: 1.5px solid var(--accent); background: transparent; color: var(--accent); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
 .cell .tcount { font-family: var(--font-num); font-size: 9px; font-weight: 700; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 7px; background: var(--accent); color: var(--accent-ink); padding: 0 3px; }
+.yleft { display: flex; flex-direction: column; background: var(--bad-bg); border-radius: 12px; padding: 8px 10px; gap: 2px; }
+.yleft .trow { border-top-color: color-mix(in srgb, var(--bad) 15%, transparent); }

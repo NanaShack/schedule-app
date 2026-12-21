@@ -4,7 +4,7 @@ import { catMap, colorOf, catName, inkFor, isBand } from '../lib/cats.js';
 import { getDay, goalFor, planItems, commuteMode, workApplies } from '../lib/plan.js';
 import { todayTaskList, checkTask } from '../lib/tasks.js';
 import { isOffDay, setDayType, SLOTS, slotOf, dueInbox, progress } from '../lib/today.js';
-import { TaskRow, QuickAdd, addQuickTodo, linkedActual, isSameDay } from '../ui/tasks.js';
+import { TaskRow, QuickAdd, addQuickTodo, linkedActual, isSameDay, moveTask } from '../ui/tasks.js';
 import { PinnedMemos, MemoCard } from '../ui/memos.js';
 import { ShopQuick } from './shopping.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
@@ -63,7 +63,12 @@ export function Home(props) {
   }
   /* 夜中(朝5時まで)は、寝る前にまとめてチェックできるよう前の日のやることも出す */
   var yDate = addDays(t, -1), yDay = getDay(s.days, yDate);
-  var yTodos = nowMin() < 300 ? todayTaskList(yDay.tasks) : [];
+  var lateNight = nowMin() < 300;
+  var yTodos = lateNight ? todayTaskList(yDay.tasks) : [];
+  /* 朝からは、昨日チェックし忘れたものを「昨日のやり残し」として出す(今日チェックしたものも元に戻せるよう残す)。閉じたら今日はもう出さない */
+  var yLeft = !lateNight && !day.yLeftOff ? todayTaskList(yDay.tasks).filter(function (x) { return !x.done || (x.doneAt && isSameDay(x.doneAt, t)); }) : [];
+  if (!yLeft.some(function (x) { return !x.done; })) yLeft = yLeft.filter(function (x) { return x.doneAt && Date.now() - x.doneAt < 10 * 60000; }); /* 全部済んだら少しして消える */
+  function closeYLeft() { props.store.setDay(t, function (d) { d.yLeftOff = true; return d; }); props.toast('昨日のやり残しを閉じました'); }
   function row(x, date, dd) { return html`<${TaskRow} x=${x} date=${date} cm=${cm} p=${props} actual=${linkedActual(dd || day, x)} />`; }
   function autoRow(a) {
     return html`<div class=${'item trow' + (a.done ? ' done' : '')} style="--c:var(--accent)">
@@ -135,6 +140,15 @@ export function Home(props) {
       <span class="num" style="font-size:15px;font-weight:600">${prog.done}/${prog.total}<span style="font-family:var(--font-body);font-size:12px;font-weight:500;margin-left:2px">完了</span></span></div>
     <div class="bar big" role="progressbar" aria-label="進み具合" aria-valuemin="0" aria-valuemax=${prog.total} aria-valuenow=${prog.done}><div style=${'width:' + pct + '%'}></div></div>
     ${yTodos.length > 0 && html`<span class="label" style="margin-top:2px">昨日の分(${jpDate(yDate)})</span>${yTodos.map(function (x) { return row(x, yDate, yDay); })}<span class="label" style="margin-top:4px">今日の分</span>`}
+    ${yLeft.length > 0 && html`<div class="yleft" role="region" aria-label="昨日のやり残し">
+      <div class="between"><span class="label" style="color:var(--bad);font-weight:700">昨日のやり残し(${jpDate(yDate)})・${yLeft.filter(function (x) { return !x.done; }).length}件</span>
+        <button class="linkbtn" style="padding:0" onClick=${closeYLeft}>閉じる</button></div>
+      ${yLeft.map(function (x) {
+        return html`<${TaskRow} x=${x} date=${yDate} cm=${cm} p=${props} actual=${linkedActual(yDay, x)}
+          extra=${!x.done && !x.daily && html`<button class="btn small sub" style="flex:none;border:1.5px solid var(--line)" aria-label=${x.title + 'を今日に回す'} onClick=${function () { moveTask(props, yDate, t, x); }}>今日に回す</button>`} />`;
+      })}
+      <span class="muted" style="font-size:11px">チェックすると昨日の分として完了になります。</span>
+    </div>`}
     ${prog.total ? listBody : html`<span class="muted" style="font-size:13px">${off ? '今日やることはまだありません。下の欄に書くとすぐ入ります。' : '今日のToDoはまだありません。下の欄に書くとすぐ入ります。'}</span>`}
     ${off && html`<div class="seg mini" role="group" aria-label="追加する枠">${SLOTS.map(function (sv) { return html`<button aria-pressed=${String(slotS[0] === sv[0])} onClick=${function () { slotS[1](sv[0]); }}>${sv[1]}</button>`; })}</div>`}
     <${QuickAdd} id="home-todo" label=${off ? 'やること' : 'ToDo'} placeholder=${off ? 'やることを書く' : 'ToDoを書く(例:銀行に電話)'} onAdd=${function (title) { addQuickTodo(props, t, title, off ? slotS[0] : null); }} />

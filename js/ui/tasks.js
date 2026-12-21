@@ -57,8 +57,16 @@ export function TaskRow(props) {
         <span class="num">実績 ${a.start}–${a.end}</span>${badge && html`<span class=${'abadge ' + badge.cls}>${badge.text}</span>`}<span class="edit">✎ 直す</span>
       </button>`}
     </span>
+    ${props.extra}
     ${props.showTag && html`<span class="tag" style=${'--c:' + color}>${props.due ? '期限' : catName(cm, x.cat)}</span>`}
   </div>`;
+}
+
+/* 別の日に回す(時刻は外す)。毎日のやることは回さない(その日の分が別に入る) */
+export function moveTask(p, from, to, x) {
+  p.store.setDay(from, function (d) { d.tasks = d.tasks.filter(function (t) { return t.id !== x.id; }); d.actuals = d.actuals.filter(function (a) { return a.link !== 't:' + x.id; }); return d; });
+  p.store.setDay(to, function (d) { d.tasks.push(Object.assign({}, x, { id: uid(), start: null, end: null, done: false, doneAt: null })); return d; });
+  p.toast('「' + x.title + '」を' + (to === todayStr() ? '今日' : jpDate(to)) + 'に回しました');
 }
 
 /* 1行のさっと追加。Enter か「追加」で登録(時刻・カテゴリはあとから編集で) */
