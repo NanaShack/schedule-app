@@ -116,8 +116,9 @@ export function Timetable(props) {
   var showDay = Object.assign({}, day, { events: day.events.concat(koyanagiEventsFor(date, s.koyanagi)) }); /* 表示だけ。保存には使わない */
   var plan = planItems(settings, showDay), acts = actualItems(day);
   /* 予定の時刻のまま(直していない)通勤の実績に印 */
-  acts.forEach(function (it) { var raw = day.actuals.filter(function (x) { return x.id === it.id; })[0]; if (raw && isUneditedCommute(settings, day, raw)) it.unedited = true; });
-  var uneditedN = acts.filter(function (it) { return it.unedited; }).length;
+  /* 家事・ToDo のチェックで予定の時刻のまま入った実績にも同じ印(直すと消える) */
+  acts.forEach(function (it) { var raw = day.actuals.filter(function (x) { return x.id === it.id; })[0]; if (raw && (isUneditedCommute(settings, day, raw) || (raw.link && raw.link.indexOf('t:') === 0 && raw.planStart && !raw.edited))) it.unedited = true; });
+  var uneditedN = acts.filter(function (it) { return it.unedited && !(it.link || '').startsWith('t:'); }).length;
   var goal = goalFor(settings, date, s.days);
   var isToday = date === todayStr(), isPast = date < todayStr();
   var nm = isToday ? nowMin() : null;

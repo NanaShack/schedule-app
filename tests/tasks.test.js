@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyDay } from '../js/lib/settings.js';
-import { taskMinutes, checkTask, uncheckTask, completeTaskAt, todayTaskList } from '../js/lib/tasks.js';
+import { taskMinutes, checkTask, uncheckTask, completeTaskAt, todayTaskList, actualDiff } from '../js/lib/tasks.js';
 
 function dayWith(tasks) { var d = emptyDay('2026-11-30'); d.tasks = tasks; return d; }
 var chore = { id: 'c1', kind: 'chore', title: '洗濯', cat: 'house', min: 30, start: null, end: null, done: false, doneAt: null };
@@ -36,10 +36,20 @@ test('checkTask clamps start at 00:00', function () {
   assert.equal(d.actuals[0].start, '00:00');
   assert.equal(d.actuals[0].end, '00:10');
 });
-test('checkTask on untimed todo leaves no actual', function () {
+test('checkTask on untimed todo: ends at check time, 15 minutes long (can be fixed later)', function () {
   var d = checkTask(dayWith([todoNoTime]), 't1', at(12, 0));
-  assert.equal(d.actuals.length, 0);
   assert.equal(d.tasks[0].done, true);
+  assert.deepEqual([d.actuals[0].start, d.actuals[0].end, d.actuals[0].planStart], ['11:45', '12:00', undefined]);
+});
+test('checkTask on a timed task today copies the planned time into the actual', function () {
+  var timed = Object.assign({}, chore, { start: '19:00', end: '19:30' });
+  var d = checkTask(dayWith([timed]), 'c1', at(20, 46));
+  assert.deepEqual([d.actuals[0].start, d.actuals[0].end, d.actuals[0].planStart, d.actuals[0].planEnd], ['19:00', '19:30', '19:00', '19:30']);
+  assert.deepEqual(actualDiff(d.actuals[0]), { start: 0, end: 0, dur: 0 });
+  var fixed = Object.assign({}, d.actuals[0], { start: '19:10', end: '19:55' });
+  assert.deepEqual(actualDiff(fixed), { start: 10, end: 25, dur: 15 });
+  assert.equal(actualDiff({ start: '10:00', end: '11:00' }), null);
+  assert.equal(uncheckTask(d, 'c1').actuals.length, 0);
 });
 test('completeTaskAt', function () {
   var d = completeTaskAt(dayWith([chore]), 'c1', { end: '22:00' }, at(22, 5));

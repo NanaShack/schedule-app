@@ -6,6 +6,7 @@ import { clockOf, avg } from '../lib/sleep.js';
 import { autoTodos } from '../lib/records.js';
 import { I, ART, safeUrl, AutoRow, openAuto, Seg, Gear, DateNav, Ring } from '../ui/common.js';
 import { Shopping } from './shopping.js';
+import { toggleTask, linkedActual, openLinkedActual, actualBadge } from '../ui/tasks.js';
 const { html, useState } = window.htmPreact;
 
 var WISH_KINDS = { study: '勉強', read: '読書', move: '体を動かす', oshi: '推し活', other: 'その他' };
@@ -40,10 +41,7 @@ export function Todo(props) {
       <span class="tag" style=${'--c:' + color}>${catName(cm, x.cat)}</span>
     </div>`;
   }
-  function toggle(t) {
-    var on = !t.done;
-    props.store.setDay(date, function (d) { return on ? checkTask(d, t.id, Date.now()) : uncheckTask(d, t.id); });
-  }
+  function toggle(t) { toggleTask(props, date, t); }
   function postpone(t) {
     var next = addDays(date, 1);
     props.store.setDay(date, function (d) { d.tasks = d.tasks.filter(function (x) { return x.id !== t.id; }); if (t.daily) d.dailyOff = (Array.isArray(d.dailyOff) ? d.dailyOff : []).concat([t.daily]); return d; });
@@ -53,9 +51,11 @@ export function Todo(props) {
   function row(t) {
     var color = colorOf(cm, t.cat);
     var sub = t.done ? '完了' + (t.doneAt ? ' ' + hm(clockOf(t.doneAt)) : '') : t.start ? t.start + '–' + t.end : '時間なし';
+    var act = linkedActual(day, t), badge = actualBadge(act);
     return html`<div class=${'item' + (t.done ? ' done' : '')} style=${'--c:' + color}>
       <button class=${'box' + (t.done ? ' on' : '')} style="padding:0" aria-label=${t.title + (t.done ? 'を未完了に戻す' : 'を完了にする')} aria-pressed=${String(!!t.done)} onClick=${function () { toggle(t); }}>${t.done ? '✓' : ''}</button>
-      <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(date, t); }}><span class="title">${t.title}</span><span class="sub">${sub}</span></button>
+      <span class="grow"><button class="plainbtn" onClick=${function () { props.openTask(date, t); }}><span class="title">${t.title}</span><span class="sub">${sub}</span></button>
+        ${t.done && act && html`<button class="actline" aria-label=${t.title + 'の実績の時刻を直す'} onClick=${function () { openLinkedActual(props, date, act); }}><span class="num">実績 ${act.start}–${act.end}</span>${badge && html`<span class=${'abadge ' + badge.cls}>${badge.text}</span>`}<span class="edit">✎ 直す</span></button>`}</span>
       ${t.note && t.note.path && html`<button class="btn small sub" style="flex:none" onClick=${function () { props.openNote(t.note.path); }}>ノートを開く</button>`}
       <span class="tag" style=${'--c:' + color}>${catName(cm, t.cat)}</span>
     </div>`;
@@ -90,7 +90,7 @@ export function Todo(props) {
       }) : html`<div class="card"><div class="empty"><span>空き時間に誘ってほしいことを入れておけます。</span></div></div>`}</div>
       ${doneInbox.length > 0 && html`<button style="border:none;background:none;padding:4px 0;text-align:left;font-size:12px;color:var(--accent);font-weight:700" onClick=${function () { showDone[1](!showDone[0]); }}>${showDone[0] ? '完了したものを隠す' : '完了したもの（' + doneInbox.length + '件）を表示'}</button>
         ${showDone[0] && html`<div class="stack">${doneInbox.map(inboxRow)}</div>`}`}
-      <p class="muted" style="font-size:11px;margin:0">チェックした時刻までの所要時間ぶんが実績に入ります。「いつかやる」は、どの日付を開いても同じリストが出ます。</p>`;
+      <p class="muted" style="font-size:11px;margin:0">チェックすると、時間を決めたものは予定の時刻で、時間なしのものはチェックした時刻を終わりとして実績に入ります(「✎ 直す」で実際の時刻に直せます)。「いつかやる」は、どの日付を開いても同じリストが出ます。</p>`;
   } else {
     var week = [];
     for (var i = 6; i >= 0; i--) { var dd = addDays(date, -i), x = taskStats(getDay(s.days, dd)); week.push({ date: dd, pct: x.total ? Math.round(x.done / x.total * 100) : null }); }

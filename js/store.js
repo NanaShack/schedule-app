@@ -1,4 +1,6 @@
 import { fillShopping, emptyDay, fillSettings } from './lib/settings.js';
+import { fillStaples } from './lib/shopping.js';
+import { fillMemos } from './lib/memos.js';
 const { useState, useEffect, useRef } = window.htmPreact;
 
 /* ---------- 保存（db／この端末） ---------- */
@@ -39,7 +41,7 @@ export function useStore() {
 
   function goLocal() {
     var saved = lsGet() || {};
-    setState({ mode: 'local', settings: fillSettings(saved.settings), days: saved.days || {}, inbox: saved.inbox || [], koyanagi: saved.koyanagi || [], shopping: fillShopping(saved.shopping), error: '', user: null,
+    setState({ mode: 'local', settings: fillSettings(saved.settings), days: saved.days || {}, inbox: saved.inbox || [], koyanagi: saved.koyanagi || [], shopping: fillShopping(saved.shopping), staples: fillStaples(saved.staples), memos: fillMemos(saved.memos), error: '', user: null,
       books: Array.isArray(window.__TEST_BOOKS__) ? window.__TEST_BOOKS__ : [] /* テスト用(この端末モード限定) */ });
   }
   useEffect(function () {
@@ -56,16 +58,18 @@ export function useStore() {
       ref.current.col = col;
       ref.current.bkOff = watchBooks(user.uid, setState);
       ref.current.unsub = col.onSnapshot(function (snap) {
-        var days = {}, settings = null, inbox = [], koyanagi = [], shopping = null;
+        var days = {}, settings = null, inbox = [], koyanagi = [], shopping = null, staples = null, memos = null;
         snap.docs.forEach(function (d) {
           var v = d.data(); if (!v) return;
           if (d.id === 'settings') settings = v;
           else if (d.id === 'inbox') inbox = Array.isArray(v.items) ? v.items : [];
           else if (d.id === 'koyanagi') koyanagi = Array.isArray(v.items) ? v.items : [];
           else if (d.id === 'shopping') shopping = v;
+          else if (d.id === 'staples') staples = v;
+          else if (d.id === 'memos') memos = v;
           else if (d.id.indexOf('d-') === 0) days[d.id.slice(2)] = v;
         });
-        setState(function (s) { return Object.assign({}, s, { mode: 'db', settings: fillSettings(settings), days: days, inbox: inbox, koyanagi: koyanagi, shopping: fillShopping(shopping), error: '', user: { name: user.displayName || '', email: user.email || '' } }); });
+        setState(function (s) { return Object.assign({}, s, { mode: 'db', settings: fillSettings(settings), days: days, inbox: inbox, koyanagi: koyanagi, shopping: fillShopping(shopping), staples: fillStaples(staples), memos: fillMemos(memos), error: '', user: { name: user.displayName || '', email: user.email || '' } }); });
       }, function (err) {
         setState(function (s) { return Object.assign({}, s, { mode: s.mode === 'loading' ? 'signin' : s.mode, error: 'データを読み込めませんでした（' + ((err && err.code) || 'エラー') + '）。Firebaseのルール設定を確認してください。' }); });
       });
@@ -73,7 +77,26 @@ export function useStore() {
     return function () { offAuth(); if (ref.current.unsub) ref.current.unsub(); if (ref.current.bkOff) { ref.current.bkOff(); ref.current.bkOff = null; } };
   }, []);
 
-  function persistLocal(next) { lsSet({ settings: next.settings, days: next.days, inbox: next.inbox || [], koyanagi: next.koyanagi || [], shopping: fillShopping(next.shopping) }); }
+  function persistLocal(next) { lsSet({ settings: next.settings, days: next.days, inbox: next.inbox || [], koyanagi: next.koyanagi || [], shopping: fillShopping(next.shopping), staples: fillStaples(next.staples), memos: fillMemos(next.memos) }); }
+  /* 繰り返し買うもの・メモは、古い版が上書きしても消えないよう、それぞれ別の文書に保存する */
+  function setStaples(updater) {
+    setState(function (s) {
+      var copy = JSON.parse(JSON.stringify(fillStaples(s.staples)));
+      var v = updater(copy) || copy;
+      var next = Object.assign({}, s, { staples: v });
+      if (s.mode === 'db') write('staples', v); else persistLocal(next);
+      return next;
+    });
+  }
+  function setMemos(updater) {
+    setState(function (s) {
+      var copy = JSON.parse(JSON.stringify(fillMemos(s.memos)));
+      var v = updater(copy) || copy;
+      var next = Object.assign({}, s, { memos: v });
+      if (s.mode === 'db') write('memos', v); else persistLocal(next);
+      return next;
+    });
+  }
   function setShopping(updater) {
     setState(function (s) {
       var copy = JSON.parse(JSON.stringify(fillShopping(s.shopping)));
@@ -130,12 +153,14 @@ export function useStore() {
   }
   function importAll(data) {
     setState(function (s) {
-      var next = Object.assign({}, s, { settings: fillSettings(data.settings), days: data.days || {}, inbox: data.inbox || [], koyanagi: Array.isArray(data.koyanagi) ? data.koyanagi : (s.koyanagi || []), shopping: fillShopping(data.shopping || s.shopping) });
+      var next = Object.assign({}, s, { settings: fillSettings(data.settings), days: data.days || {}, inbox: data.inbox || [], koyanagi: Array.isArray(data.koyanagi) ? data.koyanagi : (s.koyanagi || []), shopping: fillShopping(data.shopping || s.shopping), staples: fillStaples(data.staples || s.staples), memos: fillMemos(data.memos || s.memos) });
       if (s.mode === 'db') {
         write('settings', next.settings);
         write('inbox', { items: next.inbox });
         write('koyanagi', { items: next.koyanagi });
         write('shopping', next.shopping);
+        if (data.staples) write('staples', next.staples);
+        if (data.memos) write('memos', next.memos);
         Object.keys(next.days).forEach(function (k) { write('d-' + k, next.days[k]); });
       } else persistLocal(next);
       return next;
@@ -153,5 +178,5 @@ export function useStore() {
   function useLocalOnly() { setWantLocal(true); goLocal(); }
   function useCloud() { setWantLocal(false); location.reload(); }
   function clearError() { setState(function (s) { return Object.assign({}, s, { error: '' }); }); }
-  return { state: state, setDay: setDay, setSettings: setSettings, setInbox: setInbox, setKoyanagi: setKoyanagi, setShopping: setShopping, importAll: importAll, clearError: clearError, signIn: signIn, signOut: signOut, useLocalOnly: useLocalOnly, useCloud: useCloud };
+  return { state: state, setDay: setDay, setSettings: setSettings, setInbox: setInbox, setKoyanagi: setKoyanagi, setShopping: setShopping, setStaples: setStaples, setMemos: setMemos, importAll: importAll, clearError: clearError, signIn: signIn, signOut: signOut, useLocalOnly: useLocalOnly, useCloud: useCloud };
 }

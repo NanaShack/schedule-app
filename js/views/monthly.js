@@ -1,6 +1,8 @@
 import { DOW, ymd, parse, todayStr, toMin, isNatHoliday, jpDate } from '../lib/date.js';
 import { catMap, colorOf, catName } from '../lib/cats.js';
 import { getDay } from '../lib/plan.js';
+import { todayTaskList } from '../lib/tasks.js';
+import { TaskRow, QuickAdd, addQuickTodo, linkedActual } from '../ui/tasks.js';
 import { koyanagiEventsFor, sortKoyanagi, slotText, slotTypeName, calendarEvents } from '../lib/koyanagi.js';
 import { I, ART, safeUrl, TagSheet, Seg, Gear, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState, useEffect } = window.htmPreact;
@@ -26,6 +28,8 @@ export function Monthly(props) {
   function evsOf(date) { var d = s.days[date]; return (d ? d.events : []).filter(function (e) { return !e.hideInMonth; }).concat(koyanagiEventsFor(date, kyItems).filter(function (e) { return !e.kyServer; })); } /* 大型鯖はイベント一覧にまとめ、マンスリーには出さない */
   var day = getDay(s.days, sel);
   var dayEvs = evsOf(sel);
+  var dayTasks = todayTaskList(day.tasks);
+  var dayDue = (s.inbox || []).filter(function (x) { return x && x.due === sel; }); /* 期限がこの日の「いつかやる」 */
   var sub = props.sub === 'actual' ? 'diary' : props.sub;
   var ymKey = y + '-' + String(m + 1).padStart(2, '0');
   var monthNote = (settings.monthNotes || {})[ymKey] || '';
@@ -101,7 +105,8 @@ export function Monthly(props) {
         } else {
           body = html`${d && d.note && html`<span class="note">${d.note.split('\n')[0]}</span>`}`;
         }
-        return html`<button class=${cls} aria-label=${jpDate(c.date)} onClick=${function () { setSel(c.date); if (c.out) { var dd = parse(c.date); ym[1]([dd.getFullYear(), dd.getMonth()]); } }}><span class=${dcls}>${c.n}</span>${body}</button>`;
+        var left = sub === 'plan' && d ? (d.tasks || []).filter(function (x) { return !x.done; }).length : 0; /* まだのToDo・家事の数 */
+        return html`<button class=${cls} aria-label=${jpDate(c.date) + (left ? '・まだのToDo ' + left + '件' : '')} onClick=${function () { setSel(c.date); if (c.out) { var dd = parse(c.date); ym[1]([dd.getFullYear(), dd.getMonth()]); } }}><span class="row" style="gap:2px;justify-content:space-between"><span class=${dcls}>${c.n}</span>${left > 0 && html`<span class="tcount" aria-hidden="true">${left}</span>`}</span>${body}</button>`;
       })}</div>
     </div>`}
 
@@ -113,7 +118,16 @@ export function Monthly(props) {
           <span class="time">${e.allDay ? '終日' : e.start + '–' + (e.end || '')}</span>
           <span class="body"><b>${e.title}</b><span>${catName(cm, e.cat)}${e.memo ? '／' + e.memo : ''}</span><${TagPills} settings=${settings} ev=${e} /></span>
         </button>`;
-      }) : html`<div class="empty">${ART.calendar}<span>予定はありません。右下の＋で追加できます。</span></div>`}
+      }) : html`<span class="muted" style="font-size:12px">予定はありません。</span>`}
+      <button class="linkbtn" style="align-self:flex-start" onClick=${function () { props.onNewEvent(sel); }}>＋ この日に予定を追加</button>
+      <div class="stack" style="gap:0;border-top:1px solid var(--line);padding-top:8px">
+        <span class="h2" style="font-size:14px">ToDo・家事${dayTasks.length ? html`<span class="muted" style="font-size:12px;font-weight:500;margin-left:6px">${dayTasks.filter(function (x) { return x.done; }).length}/${dayTasks.length} 完了</span>` : ''}</span>
+        ${dayTasks.map(function (x) { return html`<${TaskRow} x=${x} date=${sel} cm=${cm} p=${props} actual=${linkedActual(day, x)} />`; })}
+        ${dayDue.map(function (x) { return html`<${TaskRow} x=${x} date=${sel} cm=${cm} p=${props} due=${true} />`; })}
+        ${!dayTasks.length && !dayDue.length && html`<span class="muted" style="font-size:12px;padding:4px 0">この日のToDoはありません。</span>`}
+      </div>
+      <${QuickAdd} id="month-todo" label="この日のToDo" placeholder=${(parse(sel).getMonth() + 1) + '/' + parse(sel).getDate() + 'のToDoを書く'} onAdd=${function (title) { addQuickTodo(props, sel, title, null); }} />
+      <button class="linkbtn" style="align-self:flex-start" onClick=${function () { props.openTask(sel, null); }}>＋ 家事リストから選ぶ・時間を決めて追加</button>
     </div>` : html`<div class="card" style="flex-direction:row;align-items:flex-start;gap:12px">
       ${ART.notebook}
       <div class="stack" style="flex-grow:1;min-width:0;gap:6px">

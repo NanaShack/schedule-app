@@ -1,14 +1,17 @@
-import { DOW, pad, hm2, parse, addDays, todayStr, toMin, hm, signed, jpDate, nowMin, uid, clamp } from '../lib/date.js';
-import { fillShopping } from '../lib/settings.js';
+import { DOW, pad, hm2, parse, addDays, todayStr, toMin, hm, signed, jpDate, nowMin, uid, clamp, isHoliday } from '../lib/date.js';
 import { shoppingHint } from '../lib/shopping.js';
 import { catMap, colorOf, catName, inkFor, isBand } from '../lib/cats.js';
 import { getDay, goalFor, planItems, commuteMode, workApplies } from '../lib/plan.js';
-import { checkTask, uncheckTask, todayTaskList } from '../lib/tasks.js';
+import { todayTaskList, checkTask } from '../lib/tasks.js';
+import { isOffDay, setDayType, SLOTS, slotOf, dueInbox, progress } from '../lib/today.js';
+import { TaskRow, QuickAdd, addQuickTodo, linkedActual, isSameDay } from '../ui/tasks.js';
+import { PinnedMemos, MemoCard } from '../ui/memos.js';
+import { ShopQuick } from './shopping.js';
 import { sleepDayFor, findOpenSleep, sleepFor, clockOf } from '../lib/sleep.js';
 import { todayFreeSlots } from '../lib/free.js';
 import { bigSlot, pickOne, remainingSlot, takenKeys } from '../lib/suggest.js';
 import { bookCandidates, bookSuggestion } from '../lib/books.js';
-import { missingRecords, autoTodos } from '../lib/records.js';
+import { weightValue, checkRecordTasks, autoTodos } from '../lib/records.js';
 import { koyanagiEventsFor } from '../lib/koyanagi.js';
 import { ART, safeUrl, AutoRow, openAuto, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
@@ -21,7 +24,9 @@ function safeLinks(settings) {
 export function Home(props) {
   var s = props.store.state, settings = s.settings, cm = catMap(settings);
   var turnS = useState(0), turn = turnS[0]; // おすすめの「ほかの」
+  var slotS = useState('any'); // 休日のさっと追加の枠
   var t = todayStr(), day = getDay(s.days, t);
+  var off = isOffDay(t, day), autoOff = isHoliday(t);
   var sl = sleepFor(s.days, t);
   var goal = goalFor(settings, t, s.days);
   var hour = new Date().getHours();
@@ -31,22 +36,24 @@ export function Home(props) {
   var showDay = Object.assign({}, day, { events: day.events.concat(koyanagiEventsFor(t, s.koyanagi)) }); /* 表示だけ。保存には使わない */
   var allDay = showDay.events.filter(function (e) { return e.allDay; });
   var items = planItems(settings, showDay);
-  var todos = todayTaskList(day.tasks); /* 家事も今日のToDoも全部(時間の入ったものは流れにも出る) */
-  var shopLeft = fillShopping(s.shopping).items.filter(function (x) { return !x.done; }).length;
-  var yd = s.days[addDays(t, -1)], ySteps = yd && typeof yd.steps === 'number' ? yd.steps : null;
+  var todos = todayTaskList(day.tasks); /* 家事も今日のToDoも全部(未完了が上、完了は下) */
+  var due = dueInbox(s.inbox, t, function (ms) { return isSameDay(ms, t); }); /* 期限が今日(すぎたものも)の「いつかやる」 */
+  /* 設定で出している記録のToDo(体重をはかる など)。記録すると自動でチェックがつく */
+  var autos = autoTodos(settings, { day: day, nextDay: s.days[addDays(t, 1)] });
+  var prog = progress(day.tasks.concat(autos), due);
   var inboxLeft = (s.inbox || []).filter(function (x) { return !x.done; }).length;
-  var counts = [];
-  if (inboxLeft > 0) counts.push('いつかやる ' + inboxLeft + '件');
-  if (shopLeft > 0) counts.push('買い物 ' + shopLeft + '件');
-  var hints = [];
+  var yd = s.days[addDays(t, -1)], ySteps = yd && typeof yd.steps === 'number' ? yd.steps : null;
   var shopHint = shoppingHint(s.shopping, works); /* 急ぎの印がついた買い物が残っているときだけ */
-  if (ySteps != null && ySteps < 3000) hints.push('昨日は' + ySteps.toLocaleString('ja-JP') + '歩でした');
   var next = null;
   for (var i = 1; i <= 90 && !next; i++) {
     var dd = addDays(t, i), d = s.days[dd];
     if (d && d.events.length) { var e = d.events.slice().sort(function (a, b) { return (toMin(a.start) || 0) - (toMin(b.start) || 0); })[0]; next = { date: dd, ev: e, days: i }; }
   }
   function setCommute(m) { props.store.setDay(t, function (d) { d.commute = m; return d; }); }
+  function setOff(v) {
+    props.store.setDay(t, function (d) { return setDayType(d, v, autoOff); });
+    props.toast(v ? '今日は休日のホームにしました' : '今日は平日のホームにしました');
+  }
   function openItem(it) {
     if (it.src === 'event') { var ev = showDay.events.filter(function (x) { return x.id === it.id; })[0]; if (ev) props.onEditEvent(t, ev); }
     else if (it.src === 'task') { var tk = day.tasks.filter(function (x) { return x.id === it.id; })[0]; if (tk) props.openTask(t, tk); }
@@ -54,22 +61,17 @@ export function Home(props) {
     else if (it.src === 'commute') props.openCommute(t);
     else if (it.src === 'work') props.openWork(t);
   }
-  function toggleTask(x, date) {
-    var on = !x.done;
-    props.store.setDay(date || t, function (d) { return on ? checkTask(d, x.id, Date.now()) : uncheckTask(d, x.id); });
-  }
   /* 夜中(朝5時まで)は、寝る前にまとめてチェックできるよう前の日のやることも出す */
-  var yDate = addDays(t, -1);
-  var yTodos = nowMin() < 300 ? todayTaskList(getDay(s.days, yDate).tasks) : [];
-  function taskRow(x, date) {
-    var color = colorOf(cm, x.cat);
-    var when = x.start ? x.start + (x.end ? '–' + x.end : '') : '時間なし';
-    var sub = x.done ? '完了' + (x.doneAt ? ' ' + hm(clockOf(x.doneAt)) : '') : x.daily && !x.start ? '毎日・' + (x.min || 30) + '分' : (x.kind === 'chore' ? '家事・' : '') + when;
-    return html`<div class=${'item' + (x.done ? ' done' : '')} style=${'--c:' + color}>
-      <button class=${'box' + (x.done ? ' on' : '')} style="padding:0" aria-label=${x.title + (x.done ? 'を未完了に戻す' : 'を完了にする')} aria-pressed=${String(!!x.done)} onClick=${function () { toggleTask(x, date); }}>${x.done ? '✓' : ''}</button>
-      <button class="grow" style="border:none;background:none;padding:0;text-align:left" onClick=${function () { props.openTask(date, x); }}><span class="title">${x.title}</span><span class="sub">${sub}</span></button>
+  var yDate = addDays(t, -1), yDay = getDay(s.days, yDate);
+  var yTodos = nowMin() < 300 ? todayTaskList(yDay.tasks) : [];
+  function row(x, date, dd) { return html`<${TaskRow} x=${x} date=${date} cm=${cm} p=${props} actual=${linkedActual(dd || day, x)} />`; }
+  function autoRow(a) {
+    return html`<div class=${'item trow' + (a.done ? ' done' : '')} style="--c:var(--accent)">
+      <span class=${'box big' + (a.done ? ' on' : '')} role="checkbox" aria-checked=${String(!!a.done)} aria-disabled="true" aria-label=${a.title + '(記録すると自動でつきます)'}>${a.done ? '✓' : ''}</span>
+      <button class="plainbtn grow" onClick=${function () { openAuto(a, props); }}><span class="title">${a.title}</span><span class="sub">${a.done ? '記録ずみ' : '記録するとチェックがつきます'}</span></button>
     </div>`;
   }
+  function dueRow(x) { return html`<${TaskRow} x=${x} date=${t} cm=${cm} p=${props} due=${true} />`; }
   function flowRow(it) {
     var band = isBand(cm, it.cat), color = it.faint ? '#9AA0A8' : colorOf(cm, it.cat); /* 時間割だけの予定はグレー */
     var evObj = it.src === 'event' ? showDay.events.filter(function (x) { return x.id === it.id; })[0] : null;
@@ -100,54 +102,89 @@ export function Home(props) {
     return html`<div class="row" style="gap:8px;padding:6px 0;border-top:1px dashed var(--line-2)"><span class="time">${fmtMin(slot.start)}</span><span class="muted" style="font-size:12px">空き ${durJa(slot.end - slot.start)}</span></div>`;
   }
   var flow = items.map(function (it) { return { at: it.start, tie: 0, el: flowRow(it) }; })
-    .concat(slots.map(function (sl) { return { at: sl.start, tie: 1, el: slotRow(sl) }; }))
+    .concat(off ? [] : slots.map(function (sl) { return { at: sl.start, tie: 1, el: slotRow(sl) }; }))
     .sort(function (a, b) { return a.at - b.at || a.tie - b.tie; });
-  var missing = missingRecords({ day: day });
-  var autos = autoTodos(settings, { day: day, nextDay: s.days[addDays(t, 1)] });
   var links = safeLinks(settings);
-  return html`<div class="app">
-    <div class="top">
-      <div class="stack" style="gap:0">
-        <span class="muted" style="font-size:13px">${parse(t).getFullYear()}年</span>
-        <span style="font-size:26px;font-weight:700;line-height:1.2">${jpDate(t, false)}<span style="font-size:16px;font-weight:500;margin-left:6px">${DOW[parse(t).getDay()]}曜日</span></span>
-        <span style="font-size:13px;color:var(--fg-2)">${greet}</span>
-      </div>
-      <div class="row" style="gap:4px">${hour >= 18 || hour < 5 ? ART.night : ART.sunrise}<${Gear} onClick=${props.onGear} /></div>
+
+  /* ---- 1. 今日やること(平日も休日も一番上) ---- */
+  var listBody;
+  if (!off) {
+    var undone = todos.filter(function (x) { return !x.done; }), doneL = todos.filter(function (x) { return x.done; });
+    listBody = html`
+      ${undone.map(function (x) { return row(x, t); })}
+      ${due.filter(function (x) { return !x.done; }).map(dueRow)}
+      ${autos.filter(function (a) { return !a.done; }).map(autoRow)}
+      ${autos.filter(function (a) { return a.done; }).map(autoRow)}
+      ${doneL.map(function (x) { return row(x, t); })}
+      ${due.filter(function (x) { return x.done; }).map(dueRow)}`;
+  } else {
+    listBody = SLOTS.map(function (sv) {
+      var inSlot = todos.filter(function (x) { return slotOf(x) === sv[0]; });
+      var dueHere = sv[0] === 'any' ? due : [];
+      var autoHere = sv[0] === 'any' ? autos : [];
+      if (!inSlot.length && !dueHere.length && !autoHere.length) return null;
+      var u = inSlot.filter(function (x) { return !x.done; }), dn = inSlot.filter(function (x) { return x.done; });
+      return html`<div class="slotgroup"><span class="slotname">${sv[1]}</span>
+        ${u.map(function (x) { return row(x, t); })}${dueHere.filter(function (x) { return !x.done; }).map(dueRow)}${autoHere.filter(function (a) { return !a.done; }).map(autoRow)}${autoHere.filter(function (a) { return a.done; }).map(autoRow)}${dn.map(function (x) { return row(x, t); })}${dueHere.filter(function (x) { return x.done; }).map(dueRow)}
+      </div>`;
+    });
+  }
+  var pct = prog.total ? Math.round(prog.done / prog.total * 100) : 0;
+  var todayCard = html`<section class="card today" aria-label=${off ? 'やること' : '今日のToDo'}>
+    <div class="between"><span class="h2" style="font-size:17px">${off ? 'やること' : '今日のToDo'}</span>
+      <span class="num" style="font-size:15px;font-weight:600">${prog.done}/${prog.total}<span style="font-family:var(--font-body);font-size:12px;font-weight:500;margin-left:2px">完了</span></span></div>
+    <div class="bar big" role="progressbar" aria-label="進み具合" aria-valuemin="0" aria-valuemax=${prog.total} aria-valuenow=${prog.done}><div style=${'width:' + pct + '%'}></div></div>
+    ${yTodos.length > 0 && html`<span class="label" style="margin-top:2px">昨日の分(${jpDate(yDate)})</span>${yTodos.map(function (x) { return row(x, yDate, yDay); })}<span class="label" style="margin-top:4px">今日の分</span>`}
+    ${prog.total ? listBody : html`<span class="muted" style="font-size:13px">${off ? '今日やることはまだありません。下の欄に書くとすぐ入ります。' : '今日のToDoはまだありません。下の欄に書くとすぐ入ります。'}</span>`}
+    ${off && html`<div class="seg mini" role="group" aria-label="追加する枠">${SLOTS.map(function (sv) { return html`<button aria-pressed=${String(slotS[0] === sv[0])} onClick=${function () { slotS[1](sv[0]); }}>${sv[1]}</button>`; })}</div>`}
+    <${QuickAdd} id="home-todo" label=${off ? 'やること' : 'ToDo'} placeholder=${off ? 'やることを書く' : 'ToDoを書く(例:銀行に電話)'} onAdd=${function (title) { addQuickTodo(props, t, title, off ? slotS[0] : null); }} />
+    <div class="between" style="gap:8px">
+      <button class="linkbtn" onClick=${function () { props.openTask(t, null); }}>＋ 家事リストから選ぶ</button>
+      <button class="linkbtn" onClick=${props.onTodo}>ToDo${inboxLeft ? '・いつかやる ' + inboxLeft + '件' : ''} ›</button>
     </div>
-    ${props.banner}
-    <${SleepButtons} store=${props.store} toast=${props.toast} openSleep=${props.openSleep} />
+  </section>`;
+
+  var scheduleInner = html`
     ${works && html`<div class="between" style="gap:12px">
       <span style="font-size:13px;font-weight:700">今日の通勤</span>
       <div style="width:180px"><${Seg} label="今日の通勤" value=${mode} onChange=${setCommute} options=${[['car', '車'], ['train', '電車・徒歩']]} /></div>
     </div>`}
-    ${shopHint && html`<button style="border:none;background:none;padding:0;text-align:left;font-size:13px;font-weight:700;color:var(--bad)" onClick=${props.onShopping}>🛒 ${shopHint} ›</button>`}
-    ${hints.length > 0 && html`<span class="muted" style="font-size:12px">${hints.join('・')}</span>`}
-    ${missing.length > 0 && html`<div class="row" style="gap:6px;font-size:12px"><span class="muted">今日まだ:</span>${missing.map(function (m, i) {
-      return html`<span class="row" style="gap:6px">${i > 0 && html`<span class="muted">・</span>`}<button style="border:none;background:none;padding:0;font-size:12px;font-weight:700;color:var(--accent)" onClick=${function () { props.openRecord(m === '体重' ? 'weight' : 'steps'); }}>${m}</button></span>`;
-    })}</div>`}
-    <div class="card">
-      <div class="between"><span class="h2">今日の流れ</span><span class="muted" style="font-size:12px">${items.length + allDay.length}件</span></div>
-      ${allDay.map(function (e) {
-        return html`<button class="evrow" style=${'--c:' + colorOf(cm, e.cat) + (e.maybe ? ';opacity:.5' : '')} onClick=${function () { props.onEditEvent(t, e); }}>
-          <span class="time">終日</span>
-          <span class="body"><b>${e.title}</b><span>${catName(cm, e.cat)}</span><${TagPills} settings=${settings} ev=${e} /></span>
-        </button>`;
-      })}
-      ${flow.map(function (f) { return f.el; })}
-      ${!items.length && !allDay.length && html`<div class="empty">${ART.calendar}<span>今日の予定はありません。マンスリーの＋から追加できます。</span></div>`}
+    ${allDay.map(function (e) {
+      return html`<button class="evrow" style=${'--c:' + colorOf(cm, e.cat) + (e.maybe ? ';opacity:.5' : '')} onClick=${function () { props.onEditEvent(t, e); }}>
+        <span class="time">終日</span>
+        <span class="body"><b>${e.title}</b><span>${catName(cm, e.cat)}</span><${TagPills} settings=${settings} ev=${e} /></span>
+      </button>`;
+    })}
+    ${flow.map(function (f) { return f.el; })}
+    ${!items.length && !allDay.length && html`<div class="empty">${ART.calendar}<span>今日の予定はありません。マンスリーの＋から追加できます。</span></div>`}`;
+  var scheduleCard = off
+    ? html`<details class="card fold"><summary><span class="h2">今日の予定(時間割)</span><span class="muted" style="font-size:12px">${items.length + allDay.length}件 ▾</span></summary>${scheduleInner}</details>`
+    : html`<section class="card" aria-label="今日の予定"><div class="between"><span class="h2">今日の予定</span><span class="muted" style="font-size:12px">${items.length + allDay.length}件</span></div>${scheduleInner}</section>`;
+
+  return html`<div class="app">
+    <div class="top">
+      <div class="stack" style="gap:0;min-width:0">
+        <span class="muted" style="font-size:12px">${parse(t).getFullYear()}年・${greet}</span>
+        <span style="font-size:24px;font-weight:700;line-height:1.2;white-space:nowrap">${jpDate(t, false)}<span style="font-size:15px;font-weight:500;margin-left:6px">${DOW[parse(t).getDay()]}曜日</span></span>
+      </div>
+      <div class="row" style="gap:6px">
+        <div class="seg mini" role="group" aria-label="今日のホーム" style="width:112px">${[[false, '平日'], [true, '休日']].map(function (o) { return html`<button aria-pressed=${String(off === o[0])} onClick=${function () { if (off !== o[0]) setOff(o[0]); }}>${o[1]}</button>`; })}</div>
+        <${Gear} onClick=${props.onGear} />
+      </div>
     </div>
+    ${props.banner}
+    ${todayCard}
+    <${PinnedMemos} store=${props.store} />
+    ${!off && shopHint && html`<button style="border:none;background:none;padding:0;text-align:left;font-size:13px;font-weight:700;color:var(--bad)" onClick=${props.onShopping}>🛒 ${shopHint} ›</button>`}
+    ${off && html`<${ShopQuick} store=${props.store} toast=${props.toast} onOpen=${props.onShopping} />`}
+    ${scheduleCard}
+    <${RecordsCard} store=${props.store} toast=${props.toast} openSleep=${props.openSleep} openRecord=${props.openRecord} onHealth=${props.onHealth} sl=${sl} goal=${goal} day=${day} ySteps=${ySteps} />
+    <${MemoCard} store=${props.store} toast=${props.toast} />
     ${pick && html`<div class="card" style="gap:8px">
       <div class="between"><span class="h2">今日のおすすめ</span><button class="btn small ghost" style="padding:4px 12px" onClick=${function () { turnS[1](turn + 1); }}>ほかの</button></div>
       <span class="muted" style="font-size:12px">空き時間 ${fmtMin(big.start)}〜${fmtMin(big.end)}(${taken.length ? "のこり" + durJa(rest.end - rest.start) : durJa(big.end - big.start)})</span>
       <div class="between" style="gap:8px"><span style="font-size:15px;font-weight:700">${pick.text}</span><button class="btn small" style="padding:4px 14px" aria-label=${pick.text + ' をやる'} onClick=${function () { doSuggest(pick); }}>やる</button></div>
     </div>`}
-    <div class="card">
-      <div class="between"><span class="h2">やること</span><button class="btn small ghost" style="padding:4px 12px" onClick=${props.onTodo}>ToDo ›</button></div>
-      ${autos.map(function (a) { return html`<${AutoRow} a=${a} onOpen=${function (x) { openAuto(x, props); }} />`; })}
-      ${yTodos.length > 0 && html`<span class="label" style="margin-top:2px">昨日の分(${jpDate(yDate)})</span>${yTodos.map(function (x) { return taskRow(x, yDate); })}<span class="label" style="margin-top:4px">今日の分</span>`}
-      ${todos.length ? todos.map(function (x) { return taskRow(x, t); }) : !autos.length && html`<span class="muted" style="font-size:12px">今日のやることはありません。ToDoの＋から家事やToDoを追加できます。</span>`}
-      ${counts.length > 0 && html`<button class="muted" style="border:none;background:none;padding:0;text-align:left;font-size:11px" onClick=${props.onTodo}>${counts.join('・')}</button>`}
-    </div>
     ${wishes.length > 0 && html`<div class="card">
       <div class="between"><span class="h2">やりたい</span><button class="btn small ghost" style="padding:4px 12px" onClick=${props.onTodo}>ToDo ›</button></div>
       <div class="row" style="flex-wrap:wrap;gap:8px">${wishes.map(function (w) {
@@ -157,18 +194,6 @@ export function Home(props) {
     ${links.length > 0 && html`<div class="row" style="flex-wrap:wrap;gap:8px">${links.map(function (l) {
       return html`<a class="btn small sub" href=${l.url} style="text-decoration:none">${l.name}</a>`;
     })}</div>`}
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-      <button class="card tight" style="border:none;text-align:left;gap:2px" onClick=${props.onSleep}>
-        <span class="between label">昨日の睡眠<span style="color:var(--accent);font-weight:700">›</span></span>
-        <span class="num" style="font-size:16px;font-weight:600">${sl ? Math.floor(sl.min / 60) + 'h' + pad(sl.min % 60) + 'm' : '--'}</span>
-        ${sl && html`<span style="font-size:11px" class=${sl.min >= goal.min ? 't-good' : 't-bad'}>目標より ${signed(sl.min - goal.min)}</span>`}
-      </button>
-      <button class="card tight" style="border:none;text-align:left;gap:2px" onClick=${props.onDiet}>
-        <span class="between label">今日の歩数<span style="color:var(--accent);font-weight:700">›</span></span>
-        <span class="num" style="font-size:16px;font-weight:600">${typeof day.steps === 'number' ? day.steps.toLocaleString('ja-JP') : '--'}<span style="font-size:11px">歩</span></span>
-      </button>
-    </div>
-    <button class="btn sub" style="text-align:left;display:flex;justify-content:space-between;align-items:center" onClick=${props.onHealth}><span>ヘルス(体重・歩数・睡眠時間の推移)</span><span style="color:var(--accent);font-weight:700">›</span></button>
     ${next && html`<div class="stack">
       <span class="label" style="font-size:13px">次の予定</span>
       <button class="card" style=${'border:none;text-align:left;flex-direction:row;align-items:center;justify-content:space-between;background:' + colorOf(cm, next.ev.cat) + ';color:' + inkFor(colorOf(cm, next.ev.cat))} onClick=${function () { props.onEditEvent(next.date, next.ev); }}>
@@ -179,6 +204,35 @@ export function Home(props) {
   </div>`;
 }
 
+/* 歩数・体重・睡眠の記録(ホーム)。今日まだのものは赤い「未記録」。押すとその場で入力 */
+function RecordsCard(props) {
+  var day = props.day, sl = props.sl, goal = props.goal;
+  var w = weightValue(day), st = typeof day.steps === 'number' ? day.steps : null;
+  var missing = [];
+  if (st == null) missing.push('歩数');
+  if (w == null) missing.push('体重');
+  if (!sl) missing.push('睡眠');
+  function tile(label, value, unit, onClick, sub) {
+    var none = value == null;
+    return html`<button class=${'rectile' + (none ? ' none' : '')} aria-label=${label + (none ? '(まだ記録していません)を入れる' : 'を直す')} onClick=${onClick}>
+      <span class="label">${label}</span>
+      <span class="num v">${none ? '未記録' : html`${value}<small>${unit}</small>`}</span>
+      ${sub}
+    </button>`;
+  }
+  return html`<section class="card" aria-label="記録">
+    <div class="between"><span class="h2">記録</span>
+      ${missing.length ? html`<span class="t-bad" style="font-size:12px;font-weight:700">今日まだ:${missing.join('・')}</span>` : html`<span class="t-good" style="font-size:12px;font-weight:700">今日の記録はそろっています</span>`}</div>
+    <${SleepButtons} store=${props.store} toast=${props.toast} openSleep=${props.openSleep} />
+    <div class="rectiles">
+      ${tile('歩数', st != null ? st.toLocaleString('ja-JP') : null, '歩', function () { props.openRecord('steps'); }, props.ySteps != null && html`<span class="muted" style="font-size:10px">昨日 ${props.ySteps.toLocaleString('ja-JP')}</span>`)}
+      ${tile('体重', w != null ? w.toFixed(1) : null, 'kg', function () { props.openRecord('weight'); })}
+      ${tile('睡眠', sl ? Math.floor(sl.min / 60) + 'h' + pad(sl.min % 60) : null, 'm', function () { props.openSleep(todayStr()); }, sl && html`<span style="font-size:10px" class=${sl.min >= goal.min ? 't-good' : 't-bad'}>目標より ${signed(sl.min - goal.min)}</span>`)}
+    </div>
+    <button class="linkbtn" style="align-self:flex-start" onClick=${props.onHealth}>体重・歩数・睡眠時間の推移 ›</button>
+  </section>`;
+}
+
 /* 寝る・起きたボタン（ホーム） */
 export function SleepButtons(props) {
   var s = props.store.state;
@@ -186,12 +240,14 @@ export function SleepButtons(props) {
   function pressBed() {
     var now = Date.now(), sd = sleepDayFor(now);
     props.store.setDay(sd, function (d) { d.sleeps = (d.sleeps || []).concat([{ id: uid(), bed: now, wake: null }]); return d; });
+    props.store.setDay(todayStr(), function (d) { return checkRecordTasks(d, 'bed', now); }); /* 「就寝」などのやることにチェック */
     props.toast('就寝 ' + hm(nowMin()) + ' を記録しました');
   }
   function pressWake() {
     if (!openSleep) { props.openSleep(todayStr(), { wakeNow: true }); return; }
     var now = Date.now(), o = openSleep;
     props.store.setDay(o.date, function (d) { (d.sleeps || []).forEach(function (g) { if (g.id === o.seg.id) g.wake = now; }); return d; });
+    props.store.setDay(todayStr(), function (d) { return checkRecordTasks(d, 'wake', now); });
     props.toast('起床 ' + hm(nowMin()) + ' を記録しました');
   }
   return html`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">

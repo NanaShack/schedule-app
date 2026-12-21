@@ -1,6 +1,7 @@
 import { parse, addDays, toMin, hm2, dur, jpDate, nowMin, uid } from '../lib/date.js';
 import { getDay } from '../lib/plan.js';
 import { segsOf, clockOf } from '../lib/sleep.js';
+import { checkRecordTasks } from '../lib/records.js';
 import { I, Sheet } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
 
@@ -36,7 +37,7 @@ export function SleepSheet(props) {
   function save() {
     if (anyBad || overlap) return;
     var segs = rows.map(function (r, i) { return { id: r.id, bed: calc[i].b, wake: calc[i].w }; }).filter(function (g) { return g.bed != null; });
-    props.store.setDay(props.date, function (d) { d.sleeps = segs; return d; });
+    props.store.setDay(props.date, function (d) { d.sleeps = segs; return segs.length ? checkRecordTasks(d, 'sleep', Date.now()) : d; });
     props.toast('睡眠を保存しました'); props.onClose();
   }
   return html`<${Sheet} title="睡眠" onClose=${props.onClose}>

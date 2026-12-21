@@ -38,3 +38,15 @@ export function lateReminder(settings, o) {
   if (at.steps && !hasSteps(o.day)) out.push('歩数');
   return out;
 }
+
+/* 記録したら、同じ名前の入った今日の家事・ToDo(例:「体重をはかる」)に完了の印をつける。実績は入れない。元の day は変えない */
+export var RECORD_WORDS = { weight: ['体重'], steps: ['歩数', '歩く'], sleep: ['睡眠'], wake: ['起床', '起きる', '睡眠'], bed: ['就寝', '寝る'] };
+export function checkRecordTasks(day, kind, nowMs) {
+  var words = RECORD_WORDS[kind] || [];
+  var d = Object.assign({}, day, { tasks: (day.tasks || []).map(function (t) { return Object.assign({}, t); }) });
+  d.tasks.forEach(function (t) {
+    if (t.done || !t.title) return;
+    if (words.some(function (w) { return t.title.indexOf(w) !== -1; })) { t.done = true; t.doneAt = nowMs; }
+  });
+  return d;
+}

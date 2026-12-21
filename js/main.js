@@ -66,7 +66,8 @@ function App() {
       store.setDay(p[0], function (d) { return applyAutoActuals(st.settings, d, p[1]); });
     });
   }, [tickS[0], store.state.mode, store.state.days, store.state.settings]);
-  function toast(msg) { toastS[1](msg); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(function () { toastS[1](null); }, 2400); }
+  /* action: { label, run } を渡すと、ボタンつきで少し長く出す(例:チェックした直後に「時刻を直す」) */
+  function toast(msg, action) { toastS[1]({ msg: msg, action: action || null }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(function () { toastS[1](null); }, action ? 5000 : 2400); }
   useEffect(function () { writePref({ tab: tab, monthly: subs[0].monthly, time: subs[0].time, todo: subs[0].todo, health: subs[0].health }); }, [tab, subs[0]]);
   useEffect(function () { window.scrollTo(0, 0); }, [tab, view]);
   function setSub(k, v) { var n = Object.assign({}, subs[0]); n[k] = v; subs[1](n); }
@@ -146,7 +147,7 @@ function App() {
       return html`<button aria-current=${!view && tab === t[0] ? 'page' : null} onClick=${function () { if (t[0] === 'time' || t[0] === 'todo') { if (tab !== t[0]) dateS[1](todayStr()); } go(t[0]); }}>${t[2]}${t[1]}</button>`;
     })}</div></nav>`}
     ${sheetEl}
-    ${toastS[0] && html`<div class="toast" role="status">${toastS[0]}</div>`}
+    ${toastS[0] && html`<div class=${'toast' + (toastS[0].action ? ' act' : '')} role="status"><span>${toastS[0].msg}</span>${toastS[0].action && html`<button onClick=${function () { var a = toastS[0].action; toastS[1](null); a.run(); }}>${toastS[0].action.label}</button>`}</div>`}
   </div>`;
 }
 

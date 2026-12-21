@@ -34,32 +34,28 @@ try {
   {
     const line = await page.textContent('body');
     if (!line.includes('今日まだ')) fail('home lacks 今日まだ');
-    const links = await page.$$eval('button', bs => bs.map(b => b.textContent.trim()));
-    if (!links.includes('歩数')) fail('今日まだ lacks 歩数');
-    if (!links.includes('体重')) fail('今日まだ lacks 体重');
+    const unrec = () => page.$$eval('button.rectile.none .label', bs => bs.map(b => b.textContent.trim()));
+    if (JSON.stringify(await unrec()) !== JSON.stringify(['歩数', '体重', '睡眠'])) fail('home records not marked 未記録 ' + JSON.stringify(await unrec()));
     await page.click('nav.nav button:has-text("ToDo")');
     await page.waitForSelector('text=歩数を入れる');
     await page.waitForSelector('text=体重をはかる');
     await page.click('nav.nav button:has-text("ホーム")');
-    await page.click('button:text-is("歩数")');
+    await page.click('button.rectile:has-text("歩数")');
     await page.fill('#num-in', '4321');
     await page.click('button.btn:has-text("保存")');
     await page.waitForTimeout(150);
-    if ((await page.$$eval('button', bs => bs.map(b => b.textContent.trim()))).includes('歩数')) fail('今日まだ still lists 歩数');
-    await page.click('button:text-is("体重")');
+    if ((await unrec()).includes('歩数')) fail('歩数 still 未記録');
+    await page.click('button.rectile:has-text("体重")');
     await page.fill('#num-in', '61.2');
     await page.click('button.btn:has-text("保存")');
     await page.waitForTimeout(150);
-    if ((await page.textContent('body')).includes('今日まだ')) fail('今日まだ remains after weight and steps entered');
+    if (!(await page.textContent('body')).includes('今日まだ:睡眠')) fail('今日まだ should list only 睡眠 after weight and steps entered');
     const isDone = (title) => page.$eval('.item:has-text("' + title + '")', el => el.classList.contains('done')).catch(() => null);
     if (await isDone('体重をはかる') !== true) fail('体重をはかる not checked after entry');
     if (await isDone('歩数を入れる') !== true) fail('歩数を入れる not checked after entry');
     // ヘルスにも体重が出る(過去の日も直せる場所)
-    await page.click('button.card:has-text("歩数")');
-    await page.waitForSelector('text=61.2');
-    await page.click('nav.nav button:has-text("ホーム")');
     // ヘルスのまとめ:体重・歩数・睡眠時間の推移が並び、入れた値が平均に出る
-    await page.click('button:has-text("ヘルス(体重・歩数・睡眠時間の推移)")');
+    await page.click('button:has-text("体重・歩数・睡眠時間の推移")');
     for (const t of ['体重の推移', '歩数の推移', '睡眠時間の推移']) await page.waitForSelector('text=' + t);
     const body = await page.textContent('body');
     if (!body.includes('61.2kg')) fail('summary lacks weight average 61.2kg');
@@ -77,7 +73,8 @@ try {
   await page.click('nav.nav button:has-text("ToDo")');
   await page.click('button[aria-label="家事・ToDoを追加"]');
   await page.click('.chips button.chip >> nth=0');
-  await page.click('button:has-text("件を追加")');
+  await page.click('button:has-text("次へ(1件)")');
+  await page.click('button:has-text("1件を登録")');
   await page.click('button[aria-pressed="false"][aria-label$="を完了にする"] >> nth=0');
   await page.waitForSelector('button[aria-pressed="true"][aria-label$="を未完了に戻す"]');
   await page.click('.seg button:has-text("実績")');
@@ -89,7 +86,7 @@ try {
   // 時間の入った家事もホームの「やること」に出て、そこでチェックできる
   await page.click('nav.nav button:has-text("ホーム")');
   {
-    const row = '.card:has(.h2:text-is("やること")) .item:has-text("洗濯")';
+    const row = 'section.today .item:has-text("洗濯")';
     await page.waitForSelector(row);
     if (!(await page.textContent(row)).includes('家事・')) fail('home やること row lacks 家事・time');
     await page.click(row + ' button.box');
@@ -225,7 +222,7 @@ try {
     await ps.fill('#shop-name', '洗剤');
     await ps.click('button:text-is("追加")');
     await ps.click('nav.nav button:has-text("ホーム")');
-    await ps.waitForSelector('text=今日の流れ');
+    await ps.waitForSelector('text=今日の予定');
     if ((await ps.textContent('body')).includes('買い物があります')) fail('non-urgent item triggered the hint');
     await ps.click('nav.nav button:has-text("ToDo")');
     await ps.click('.seg button:has-text("買い物")');
@@ -240,7 +237,7 @@ try {
     await ps.waitForSelector('#shop-name');
     await ps.click('button[aria-label="牛乳の急ぎを外す"]');
     await ps.click('nav.nav button:has-text("ホーム")');
-    await ps.waitForSelector('text=今日の流れ');
+    await ps.waitForSelector('text=今日の予定');
     if ((await ps.textContent('body')).includes('買い物があります')) fail('hint remained after unmarking urgent');
     await ctxS.close();
   }
@@ -258,7 +255,8 @@ try {
     await pn.click('nav.nav button:has-text("ToDo")');
     await pn.click('button[aria-label="家事・ToDoを追加"]');
     await pn.click('.chips button.chip >> nth=0'); // 洗濯(45分)
-    await pn.click('button:has-text("件を追加")');
+    await pn.click('button:has-text("次へ(1件)")');
+    await pn.click('button:has-text("1件を登録")');
     await pn.click('nav.nav button:has-text("ホーム")');
     await pn.clock.runFor(2.5 * 60 * 60 * 1000); // 0:30
     await pn.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -267,7 +265,9 @@ try {
     await pn.waitForSelector('button[aria-label="洗濯を未完了に戻す"]');
     const acts = await pn.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-11-30'].actuals);
     const wash = acts.filter(a => a.title === '洗濯')[0];
-    if (!wash || wash.end !== '23:59' || wash.start !== '23:14') fail('late-night actual ' + JSON.stringify(acts));
+    const washTask = await pn.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days['2026-11-30'].tasks.filter(t => t.title === '洗濯')[0]);
+    /* 時間を決めた家事は、夜中にチェックしても予定の時刻のまま実績に入る(あとで直せる) */
+    if (!wash || wash.start !== washTask.start || wash.end !== washTask.end || wash.planStart !== washTask.start) fail('late-night actual ' + JSON.stringify(acts) + JSON.stringify(washTask));
     // 仕事・通勤は前の日の分として自動で実績に入っている
     if (JSON.stringify(acts.filter(a => a.auto).map(a => a.link).sort()) !== JSON.stringify(['c:back', 'c:go', 'work'])) fail('auto actuals ' + JSON.stringify(acts));
     await ctxN.close();
@@ -312,7 +312,7 @@ try {
     await pd.route('**/fonts.gstatic.com/**', r => r.abort());
     await pd.addInitScript(() => localStorage.setItem('schedule-book-local', '1'));
     await pd.goto(url);
-    const row = '.card:has(.h2:text-is("やること")) .item:has-text("夕飯")';
+    const row = 'section.today .item:has-text("夕飯")';
     await pd.waitForSelector(row);
     if (!(await pd.textContent(row)).includes('毎日・30分')) fail('夕飯 row lacks 毎日・30分');
     await pd.click('button[aria-label="夕飯を完了にする"]');
@@ -323,7 +323,7 @@ try {
     if (day.tasks.filter(t => t.daily === 'dinner').length !== 1) fail('夕飯 should be added once');
     // この日だけ外す
     await pd.click('button[aria-label="夕飯を未完了に戻す"]');
-    await pd.click(row + ' button.grow');
+    await pd.click(row + ' button.plainbtn');
     await pd.click('button.btn.danger:text-is("削除")');
     await pd.click('button:has-text("本当に削除する")');
     await pd.clock.runFor(2 * 60 * 1000);
@@ -531,7 +531,7 @@ try {
     // まとまった空き時間がある日は、時間割とは別に「今日のおすすめ」を1つだけ出す
     await p3.waitForSelector('text=今日のおすすめ');
     if ((await p3.$$('button[aria-label$="をやる"]')).length !== 1) fail('should show exactly one suggestion');
-    if ((await p3.$$('.card:has(.h2:text-is("今日の流れ")) button[aria-label$="をやる"]')).length) fail('suggestion inside the flow');
+    if ((await p3.$$('.card:has(.h2:text-is("今日の予定")) button[aria-label$="をやる"]')).length) fail('suggestion inside the flow');
     await p3.waitForSelector('text=空き'); // 流れには空き時間だけが出る
     const card = '.card:has(.h2:text-is("今日のおすすめ"))';
     const before = await p3.textContent(card);
@@ -545,7 +545,7 @@ try {
     await p3.click('button[aria-label$="をやる"]');
     // 候補(散歩・ストレッチ)を使い切ったら出さない
     await p3.waitForFunction(() => !document.body.textContent.includes('今日のおすすめ'));
-    const todoText = await p3.textContent('.card:has(.h2:text-is("やること"))');
+    const todoText = await p3.textContent('section.today');
     if (!(todoText.includes('散歩') && todoText.includes('ストレッチ'))) fail('both suggestions should be in やること ' + todoText);
     await p3.click('nav.nav button:has-text("ToDo")');
     await p3.waitForSelector('text=やりたいこと（何度でも）');
@@ -680,6 +680,136 @@ try {
     if (tokenLeak.length) fail('token leaked into ' + tokenLeak);
     await page.click('nav.nav button:has-text("考えごと")');
     await page.waitForSelector('text=同期済み');
+  }
+  // ---- ホームの今日やること・さっと追加・予定と実績・休日ホーム・家事の時刻・繰り返し買うもの・メモ・マンスリー(別コンテキスト、2026-12-21 月 20:30) ----
+  {
+    const ctxH = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const ph = await ctxH.newPage();
+    await ph.clock.install({ time: new Date(2026, 11, 21, 20, 30, 0) });
+    ph.on('pageerror', e => errors.push('pageerrorH: ' + e.message));
+    await ph.route('**/gstatic.com/**', r => r.abort());
+    await ph.route('**/fonts.googleapis.com/**', r => r.abort());
+    await ph.route('**/fonts.gstatic.com/**', r => r.abort());
+    await ph.addInitScript(() => {
+      localStorage.setItem('schedule-book-local', '1');
+      if (localStorage.getItem('seededH')) return;
+      localStorage.setItem('seededH', '1');
+      localStorage.setItem('schedule-book-v1', JSON.stringify({ days: { '2026-12-21': { date: '2026-12-21', events: [], tasks: [
+        { id: 'w1', kind: 'chore', title: '洗濯', cat: 'house', min: 45, start: '19:00', end: '19:45', done: false, doneAt: null }
+      ], actuals: [], note: '' } }, inbox: [{ id: 'i1', title: '書類の提出', cat: 'errand', due: '2026-12-21', done: false, createdAt: 1 }] }));
+    });
+    const store = () => ph.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')));
+    await ph.goto(url);
+    await ph.waitForSelector('section.today');
+    // 一番上は「今日のToDo ○/○ 完了」。期限が今日の「いつかやる」も入る
+    const firstCard = await ph.$eval('.app > section', el => el.getAttribute('aria-label'));
+    if (firstCard !== '今日のToDo') fail('first section on weekday home is ' + firstCard);
+    if (!(await ph.textContent('section.today')).includes('書類の提出')) fail('due-today inbox item not on home');
+    // さっと追加:Enterだけで登録(時刻なし)
+    await ph.fill('#home-todo', '銀行に電話');
+    await ph.press('#home-todo', 'Enter');
+    await ph.waitForSelector('section.today .item:has-text("銀行に電話")');
+    if ((await ph.inputValue('#home-todo')) !== '') fail('quick add did not clear');
+    let d = (await store()).days['2026-12-21'];
+    const bank = d.tasks.filter(t => t.title === '銀行に電話')[0];
+    if (!bank || bank.start !== null || bank.kind !== 'todo') fail('quick add task ' + JSON.stringify(bank));
+    // 時刻つきの家事をチェック → 予定の時刻のまま実績へ → その場で「時刻を直す」→ 修正済み・予定との差
+    await ph.click('button[aria-label="洗濯を完了にする"]');
+    await ph.waitForSelector('.toast:has-text("実績 19:00–19:45")');
+    await ph.click('.toast button:text-is("時刻を直す")');
+    await ph.waitForSelector('text=予定のまま(まだ直していません)');
+    await ph.fill('#ac-end', '20:00');
+    await ph.waitForSelector('text=時間 +15分');
+    await ph.click('button.btn:text-is("保存")');
+    await ph.waitForSelector('section.today .abadge:has-text("修正済み・予定より+15分")');
+    d = (await store()).days['2026-12-21'];
+    const wa = d.actuals.filter(a => a.link === 't:w1')[0];
+    if (!wa || wa.start !== '19:00' || wa.end !== '20:00' || !wa.edited || wa.planEnd !== '19:45') fail('fixed actual ' + JSON.stringify(wa));
+    // 時刻なしのToDo:チェックした時刻が終了。チェックを外すと実績からも消える
+    await ph.click('button[aria-label="銀行に電話を完了にする"]');
+    d = (await store()).days['2026-12-21'];
+    const ba = d.actuals.filter(a => a.title === '銀行に電話')[0];
+    if (!ba || ba.end !== '20:30') fail('untimed actual ' + JSON.stringify(ba));
+    await ph.click('button[aria-label="銀行に電話を未完了に戻す"]');
+    d = (await store()).days['2026-12-21'];
+    if (d.actuals.some(a => a.title === '銀行に電話')) fail('uncheck kept the actual');
+    // 完了は下に、完了数とバー
+    const titles = await ph.$$eval('section.today .item .title', els => els.map(e => e.textContent));
+    if (titles[titles.length - 1] !== '洗濯') fail('done item not at the bottom ' + JSON.stringify(titles));
+    if (!(await ph.textContent('section.today')).match(/1\/\d+完了/)) fail('progress text missing');
+    // 家事の複数登録:確認画面で1件ずつ開始と所要時間を変える
+    await ph.click('button:text-is("＋ 家事リストから選ぶ")');
+    await ph.click('.chips button.chip:has-text("掃除機")');
+    await ph.click('.chips button.chip:has-text("皿洗い")');
+    await ph.click('button:text-is("次へ(2件)")');
+    await ph.fill('#cs-1', '21:30');
+    await ph.fill('#cm-1', '25');
+    await ph.dispatchEvent('#cm-1', 'change');
+    await ph.click('button:text-is("2件を登録")');
+    d = (await store()).days['2026-12-21'];
+    const dish = d.tasks.filter(t => t.title === '皿洗い')[0], vac = d.tasks.filter(t => t.title === '掃除機')[0];
+    if (!dish || dish.start !== '21:30' || dish.end !== '21:55' || dish.min !== 25) fail('per-item chore time ' + JSON.stringify(dish));
+    if (!vac || !vac.start || vac.start === '21:30') fail('first chore keeps its own time ' + JSON.stringify(vac));
+    // メモ:書く → 固定すると上に出る → 完了で見えなくなる
+    await ph.fill('#memo-new', '傘を返す');
+    await ph.press('#memo-new', 'Enter');
+    await ph.click('button[aria-label="上に固定する"]');
+    await ph.waitForSelector('.pinned:has-text("傘を返す")');
+    await ph.click('button[aria-label="「傘を返す」を完了にする"]');
+    if (await ph.$('.pinned')) fail('done memo still pinned on home');
+    if (!(await store()).memos.items[0].done) fail('memo not saved as done');
+    // 休日に切り替え:やること → 買うもの → 時間割は折りたたみ。時刻なしで「午前」に入れられる
+    await ph.click('.seg[aria-label="今日のホーム"] button:text-is("休日")');
+    await ph.waitForSelector('section.today .h2:text-is("やること")');
+    d = (await store()).days['2026-12-21'];
+    if (d.dayType !== 'holiday' || d.workOff !== true) fail('holiday switch ' + JSON.stringify([d.dayType, d.workOff]));
+    if (!(await ph.$('details.card.fold'))) fail('timetable is not folded on holiday');
+    await ph.click('.seg[aria-label="追加する枠"] button:text-is("午前")');
+    await ph.fill('#home-todo', '年賀状');
+    await ph.press('#home-todo', 'Enter');
+    await ph.waitForSelector('.slotgroup:has(.slotname:text-is("午前")) .item:has-text("年賀状")');
+    await ph.fill('#home-shop', 'ペンライト');
+    await ph.press('#home-shop', 'Enter');
+    await ph.waitForSelector('.card:has(.h2:has-text("買うもの")) .item:has-text("ペンライト")');
+    await ph.click('.seg[aria-label="今日のホーム"] button:text-is("平日")');
+    d = (await store()).days['2026-12-21'];
+    if (d.dayType !== null || d.workOff !== null) fail('back to weekday ' + JSON.stringify([d.dayType, d.workOff]));
+    // 繰り返し買うもの:登録 → タップで買うものへ → チェックで消えて登録は残る。カテゴリの絞り込みは覚えておく
+    await ph.click('nav.nav button:has-text("ToDo")');
+    await ph.click('.seg button:has-text("買い物")');
+    await ph.click('button:text-is("編集")');
+    await ph.fill('#stp-new', '牛乳');
+    await ph.click('button:text-is("登録")');
+    await ph.fill('#stp-new', '洗剤');
+    await ph.selectOption('#stp-newcat', 'daily');
+    await ph.click('button:text-is("登録")');
+    await ph.click('button:text-is("編集を終わる")');
+    await ph.click('button.chip:has-text("牛乳")');
+    await ph.click('.shopcats button:has-text("食料品")');
+    const listed = await ph.$$eval('.item.shopbig .title', els => els.map(e => e.textContent));
+    if (JSON.stringify(listed) !== JSON.stringify(['牛乳'])) fail('food filter ' + JSON.stringify(listed));
+    await ph.click('button[aria-label="牛乳を買った"]');
+    const sh = await store();
+    if (sh.shopping.items.some(x => x.name === '牛乳')) fail('bought staple stays in list');
+    if (!sh.staples.items.some(x => x.name === '牛乳')) fail('staple removed from registry');
+    await ph.click('nav.nav button:has-text("ホーム")');
+    await ph.click('nav.nav button:has-text("ToDo")');
+    if ((await ph.getAttribute('.shopcats button:has-text("食料品")', 'aria-pressed')) !== 'true') fail('shop category not remembered');
+    // マンスリー:日付を押すとその日のToDoが出て、そこから追加できる
+    await ph.click('nav.nav button:has-text("マンスリー")');
+    await ph.click('button.cell[aria-label^="12月24日"]');
+    await ph.fill('#month-todo', 'ケーキを受け取る');
+    await ph.press('#month-todo', 'Enter');
+    await ph.waitForSelector('.item:has-text("ケーキを受け取る")');
+    if (!(await store()).days['2026-12-24'].tasks.some(t => t.title === 'ケーキを受け取る')) fail('monthly quick add not saved on 12/24');
+    if (!(await ph.$('button.cell[aria-label="12月24日（木）・まだのToDo 1件"]'))) fail('month cell lacks ToDo count');
+    // iPhone 幅で横にはみ出さない
+    for (const tab of ['ホーム', 'マンスリー', 'ToDo']) {
+      await ph.click('nav.nav button:has-text("' + tab + '")');
+      const w = await ph.evaluate(() => document.documentElement.scrollWidth);
+      if (w > 390) fail(tab + ' overflows at 390px: ' + w);
+    }
+    await ctxH.close();
   }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);

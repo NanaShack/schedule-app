@@ -197,3 +197,64 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.6; }
 
 /* 時間割の起床・就寝の線:押すとその日の睡眠の予定を変えられる */
 .mark .marktap { position: absolute; left: 0; top: -12px; pointer-events: auto; font-size: 10px; font-weight: 700; color: var(--accent); background: var(--surface); border: 1.5px solid var(--accent); border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+
+/* ---------- ホームの「今日やること」・さっと追加・記録・メモ・買い物(大きめ) ---------- */
+.plainbtn { border: none; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; min-width: 0; width: 100%; color: inherit; }
+.linkbtn { border: none; background: none; padding: 4px 0; text-align: left; font-size: 13px; font-weight: 700; color: var(--accent); }
+.box.big { width: 30px; height: 30px; border-radius: 8px; font-size: 15px; }
+.box.xl { width: 36px; height: 36px; border-radius: 9px; font-size: 18px; }
+.card.today { gap: 8px; box-shadow: 0 0 0 2px var(--accent-soft); }
+.bar.big { height: 10px; border-radius: 5px; }
+.bar.big > div { border-radius: 5px; transition: width .2s; }
+.trow { padding: 8px 4px; gap: 10px; border-radius: 0; border-top: 1px solid var(--line-2); }
+.trow .title { font-size: 15px; }
+.trow.done { opacity: .55; }
+.trow.done .title { text-decoration: line-through; }
+.actline { border: none; background: var(--surface-2); border-radius: 8px; padding: 4px 8px; margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; color: var(--fg-2); align-self: flex-start; text-align: left; }
+.trow.done .actline { opacity: 1; }
+.actline .edit { color: var(--accent); font-weight: 700; }
+.abadge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+.abadge.fixed { background: var(--good-bg); color: var(--good); }
+.abadge.raw { background: var(--warn-bg); color: var(--warn); }
+.quick { display: flex; gap: 8px; align-items: center; }
+.quick .input { flex-grow: 1; padding: 9px 12px; }
+.quick .btn { flex: none; padding: 10px 14px; border-radius: 10px; }
+.seg.mini button { padding: 5px 0; font-size: 12px; }
+.slotgroup { display: flex; flex-direction: column; }
+.slotname { font-size: 12px; font-weight: 700; color: var(--accent); margin-top: 4px; }
+details.fold { gap: 8px; }
+details.fold > summary { list-style: none; display: flex; justify-content: space-between; align-items: center; cursor: pointer; min-height: 32px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+.pinned { background: #FFF4C7; color: #4A3A00; border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; border-left: 5px solid #E8C55A; }
+.pin-text { font-size: 15px; font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pinned { background: #3A3220; color: #F5D27A; } }
+:root[data-theme="dark"] .pinned { background: #3A3220; color: #F5D27A; }
+.memo { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line-2); }
+.memo.editing { flex-direction: column; align-items: stretch; }
+.memo.on .memo-text { font-weight: 700; }
+.memo.done .memo-text { color: var(--muted); text-decoration: line-through; }
+.memo-text { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pinbtn { width: 40px; height: 40px; flex: none; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); font-size: 16px; color: var(--fg-2); filter: grayscale(1); opacity: .6; }
+.pinbtn.on { filter: none; opacity: 1; border-color: #E8C55A; background: #FFF4C7; }
+.rectiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rectile { border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; text-align: left; min-width: 0; min-height: 64px; }
+.rectile .v { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rectile .v small { font-size: 11px; margin-left: 1px; }
+.rectile.none { border-color: var(--bad); background: var(--bad-bg); }
+.rectile.none .v { color: var(--bad); font-family: var(--font-body); font-size: 14px; font-weight: 700; }
+.shopcats { display: flex; flex-wrap: wrap; gap: 6px; }
+.shopcats button { flex: none; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-size: 15px; font-weight: 500; color: var(--fg-2); display: inline-flex; align-items: center; gap: 6px; }
+.shopcats button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.shopcats .n { font-family: var(--font-num); font-size: 12px; background: rgba(0,0,0,.08); border-radius: 999px; padding: 0 6px; }
+.item.shopbig { padding: 12px; gap: 12px; }
+.item.shopbig .title { font-size: 18px; font-weight: 700; }
+.item.shopbig .sub { font-family: var(--font-body); font-size: 12px; }
+.item.shopbig.done .title { text-decoration: line-through; color: var(--muted); }
+.chip.big { min-height: 44px; font-size: 15px; padding: 8px 14px; }
+.chip[disabled] { opacity: .55; }
+.toast.act { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; width: max-content; max-width: calc(100% - 32px); }
+.toast.act > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.toast button { border: none; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 6px 12px; white-space: nowrap; flex: none; }
+.timeset { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nowbtn { border: 1.5px solid var(--accent); background: transparent; color: var(--accent); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.cell .tcount { font-family: var(--font-num); font-size: 9px; font-weight: 700; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 7px; background: var(--accent); color: var(--accent-ink); padding: 0 3px; }

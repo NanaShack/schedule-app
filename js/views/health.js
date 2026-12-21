@@ -2,7 +2,7 @@ import { addDays, todayStr, jpDate, hm } from '../lib/date.js';
 import { getDay, goalFor } from '../lib/plan.js';
 import { Sheet, Seg, Gear } from '../ui/common.js';
 import { SleepLog } from './sleeplog.js';
-import { weightValue } from '../lib/records.js';
+import { weightValue, checkRecordTasks } from '../lib/records.js';
 import { buildSeries, shiftAnchor, fmtValue } from '../lib/health.js';
 const { html, useState } = window.htmPreact;
 
@@ -127,7 +127,7 @@ function Record(props) {
   var t = todayStr();
   var stepsPrevDiff = typeof day.steps === 'number' && typeof prev.steps === 'number' ? day.steps - prev.steps : null;
   var w = weightValue(day), pw = weightValue(prev), wd = w != null && pw != null ? Math.round((w - pw) * 10) / 10 : null;
-  function saveNumber(field, v) { props.store.setDay(date, function (d) { d[field] = v; return d; }); }
+  function saveNumber(field, v) { props.store.setDay(date, function (d) { d[field] = v; return v == null ? d : checkRecordTasks(d, field, Date.now()); }); }
   return html`<div class="stack" style="gap:14px">
     <div class="between">
       <div class="datenav">

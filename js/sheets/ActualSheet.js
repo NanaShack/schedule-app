@@ -1,5 +1,6 @@
 import { AUTO_KEYS } from '../lib/autoactuals.js';
-import { hm, hm2, nowMin, uid } from '../lib/date.js';
+import { hm, hm2, nowMin, uid, signed } from '../lib/date.js';
+import { actualDiff } from '../lib/tasks.js';
 import { catMap } from '../lib/cats.js';
 import { COMMUTE_TAGS } from '../lib/commute.js';
 import { Sheet, CatChips } from '../ui/common.js';
@@ -15,6 +16,10 @@ export function ActualSheet(props) {
   init.note = raw.note || '';
   var f = useState(init), v = f[0], set = function (k, val) { var n = Object.assign({}, v); n[k] = val; f[1](n); };
   var del = useState(false);
+  /* 予定との差(家事・ToDo をチェックして入った実績は予定の時刻を覚えている) */
+  var planS = raw.planStart || (p ? hm2(p.start) : null), planE = raw.planEnd || (p ? hm2(p.end) : null);
+  var diff = planS && planE ? actualDiff({ start: v.start, end: v.end, planStart: planS, planEnd: planE }) : null;
+  function nowBtn(k, label) { return html`<button class="nowbtn" aria-label=${label + 'をいまの時刻にする'} onClick=${function () { set(k, hm2(nowMin())); }}>いま</button>`; }
   function save() {
     if (!v.title.trim()) return;
     props.store.setDay(props.date, function (d) {
@@ -26,7 +31,9 @@ export function ActualSheet(props) {
       }
       if (a) d.actuals.forEach(function (x) { if (x.id === a.id) { x.title = v.title.trim(); x.cat = v.cat; x.start = v.start; x.end = v.end; x.edited = true; commuteMemo(x); } });
       else {
-        d.actuals.push(commuteMemo({ id: uid(), link: p ? p.key : null, title: v.title.trim(), cat: v.cat, start: v.start, end: v.end, edited: true }));
+        var na = { id: uid(), link: p ? p.key : null, title: v.title.trim(), cat: v.cat, start: v.start, end: v.end, edited: true };
+        if (p) { na.planStart = hm2(p.start); na.planEnd = hm2(p.end); }
+        d.actuals.push(commuteMemo(na));
         if (p && p.src === 'task') d.tasks.forEach(function (t) { if (t.id === p.id) { t.done = true; t.doneAt = Date.now(); } });
       }
       return d;
@@ -44,13 +51,14 @@ export function ActualSheet(props) {
   }
   return html`<${Sheet} title="実績" onClose=${props.onClose}>
     <h2 class="h2" style="font-size:18px">${a ? '実績を編集' : '実績を記録'}</h2>
-    ${p && html`<p class="muted" style="margin:0;font-size:12px">予定：${hm(p.start)}〜${hm(p.end)}</p>`}
+    ${planS && html`<div class="between" style="font-size:12px"><span class="muted">予定 ${planS}〜${planE}</span>
+      ${a && html`<span class=${'abadge ' + (raw.edited ? 'fixed' : 'raw')}>${raw.edited ? '修正済み' : '予定のまま(まだ直していません)'}</span>`}</div>`}
     <label class="field" for="ac-title">何をしたか<input id="ac-title" class="input" value=${v.title} onInput=${function (e) { set('title', e.target.value); }} placeholder="例：資格講座" /></label>
-    <div class="group"><div class="between"><span style="font-size:14px">実際の時間</span><span class="row" style="gap:6px">
-      <label class="sr" for="ac-start">開始</label><input id="ac-start" type="time" class="timein" value=${v.start} onChange=${function (e) { if (e.target.value) set('start', e.target.value); }} />
-      <span class="muted">〜</span>
-      <label class="sr" for="ac-end">終了</label><input id="ac-end" type="time" class="timein" value=${v.end} onChange=${function (e) { if (e.target.value) set('end', e.target.value); }} />
-    </span></div></div>
+    <div class="group">
+      <div class="between"><label for="ac-start" style="font-size:14px">実際の開始</label><span class="timeset"><input id="ac-start" type="time" class="timein" value=${v.start} onChange=${function (e) { if (e.target.value) set('start', e.target.value); }} />${nowBtn('start', '開始')}</span></div>
+      <div class="between"><label for="ac-end" style="font-size:14px">実際の終了</label><span class="timeset"><input id="ac-end" type="time" class="timein" value=${v.end} onChange=${function (e) { if (e.target.value) set('end', e.target.value); }} />${nowBtn('end', '終了')}</span></div>
+      ${diff && html`<div class="between" style="font-size:13px"><span>予定との差</span><span class="num" style="font-weight:600">${diff.dur === 0 && diff.start === 0 ? '予定どおり' : '時間 ' + signed(diff.dur) + '(開始 ' + signed(diff.start) + '・終了 ' + signed(diff.end) + ')'}</span></div>`}
+    </div>
     <div class="stack"><span class="label">カテゴリ</span><${CatChips} settings=${settings} value=${v.cat} onChange=${function (c) { set('cat', c); }} /></div>
     ${v.cat === 'commute' && html`<div class="stack" style="gap:8px;border-top:1px solid var(--line-2);padding-top:10px">
       <span class="label">通勤のメモ</span>

@@ -1,13 +1,14 @@
 import { getDay } from '../lib/plan.js';
 import { jpDate } from '../lib/date.js';
-import { weightValue } from '../lib/records.js';
+import { weightValue, checkRecordTasks } from '../lib/records.js';
 import { NumberSheet } from '../views/health.js';
 const { html } = window.htmPreact;
 
 /* 体重・歩数をその場で入れる(ホームの「今日まだ」や毎日のToDoから開く)。どちらも日ごとのデータに保存する */
 export function RecordSheet(props) {
   var day = getDay(props.days, props.date);
-  function save(field, v) { props.store.setDay(props.date, function (d) { d[field] = v; return d; }); }
+  /* 記録したら、同じ名前の入った家事・ToDo(「体重をはかる」など)にもチェック */
+  function save(field, v) { props.store.setDay(props.date, function (d) { d[field] = v; return v == null ? d : checkRecordTasks(d, field, Date.now()); }); }
   if (props.kind === 'weight') {
     return html`<${NumberSheet} title=${jpDate(props.date) + 'の体重'} label="体重" unit="kg" step="0.1" decimal=${true} value=${weightValue(day)} placeholder="60.0"
       note="毎朝同じタイミング(起きてトイレのあと)に量ると比べやすいです。"

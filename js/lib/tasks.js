@@ -12,6 +12,9 @@ function copyDay(day) {
   return Object.assign({}, day, { tasks: day.tasks.map(function (t) { return Object.assign({}, t); }), actuals: day.actuals.map(function (a) { return Object.assign({}, a); }) });
 }
 
+/* 時刻なしの ToDo を「チェックした時刻に終わった」として実績に入れるときの長さ(あとで直せる) */
+export var UNTIMED_TODO_MIN = 15;
+
 function finish(day, taskId, range, nowMs) {
   var d = copyDay(day);
   var t = d.tasks.filter(function (x) { return x.id === taskId; })[0];
@@ -19,35 +22,49 @@ function finish(day, taskId, range, nowMs) {
   t.done = true; t.doneAt = nowMs;
   var link = 't:' + taskId;
   var mins = taskMinutes(t);
+  if (mins == null) mins = range.fallbackMin || null;
   if (mins == null && !range.start) return d;
   if (d.actuals.some(function (a) { return a.link === link; })) return d;
   var end = toMin(range.end), start;
   if (range.start) start = toMin(range.start); else start = Math.max(0, end - mins);
-  d.actuals.push({ id: uid(), link: link, title: t.title, cat: t.cat, start: hm2(start), end: hm2(end) });
+  var a = { id: 'ta-' + taskId, link: link, /* 家事・ToDo 1件に実績は1件なので、id は決まった名前(チェック直後にすぐ開けるように) */ title: t.title, cat: t.cat, start: hm2(start), end: hm2(end) };
+  /* 予定の時刻を覚えておき、実績を直したときに「予定より+15分」を出す */
+  if (t.start) { a.planStart = t.start; a.planEnd = t.end || hm2(toMin(t.start) + (taskMinutes(t) || 30)); }
+  d.actuals.push(a);
   return d;
 }
 
-/* チェックした時刻を終了として、所要時間ぶんさかのぼって実績に入れる。
+/* 時間を決めた家事・ToDo:予定の開始〜終了をそのまま実績に入れる(あとで実際の時刻に直す)
+ * 時間なしの家事・ToDo:チェックした時刻を終了として、所要時間ぶんさかのぼって入れる(ToDo は目安がなければ15分)
  * 別の日の分をチェックしたとき:
- *  - 前の日の分を夜中(朝5時まで)にチェック → 前の日の 23:59 に終わったものとして入れる(寝る前にまとめてチェックする日)
+ *  - 前の日の分を夜中(朝5時まで)にチェック → 時間なしは前の日の 23:59 に終わったものとして入れる(寝る前にまとめてチェックする日)
  *  - それ以外の過去の日 → 時間を決めてあったものは予定どおりの時間で入れる。時間なしのものは完了の印だけ
  *  - 先の日 → 完了の印だけ */
 export var LATE_NIGHT_UNTIL = 5 * 60;
+function planned(t) {
+  var mins = taskMinutes(t) || 30, st = toMin(t.start);
+  return { start: t.start, end: t.end || hm2(Math.min(st + mins, 1439)) };
+}
 export function checkTask(day, taskId, nowMs) {
   var n = new Date(nowMs), today = ymd(n), nowM = n.getHours() * 60 + n.getMinutes();
-  if (!day.date || day.date === today) return finish(day, taskId, { end: hm2(nowM) }, nowMs);
   var t = (day.tasks || []).filter(function (x) { return x.id === taskId; })[0];
+  var isPastOrToday = !day.date || day.date <= today;
+  if (t && t.start && isPastOrToday) return finish(day, taskId, planned(t), nowMs);
+  if (!day.date || day.date === today) return finish(day, taskId, { end: hm2(nowM), fallbackMin: UNTIMED_TODO_MIN }, nowMs);
   if (day.date < today) {
     var yesterday = ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1));
-    if (day.date === yesterday && nowM < LATE_NIGHT_UNTIL) return finish(day, taskId, { end: '23:59' }, nowMs);
-    if (t && t.start) {
-      var mins = taskMinutes(t) || 30, st = toMin(t.start);
-      return finish(day, taskId, { start: t.start, end: hm2(Math.min(st + mins, 1439)) }, nowMs);
-    }
+    if (day.date === yesterday && nowM < LATE_NIGHT_UNTIL) return finish(day, taskId, { end: '23:59', fallbackMin: UNTIMED_TODO_MIN }, nowMs);
   }
   var d = copyDay(day);
   d.tasks.forEach(function (x) { if (x.id === taskId) { x.done = true; x.doneAt = nowMs; } });
   return d;
+}
+
+/* 実績と予定の差(分)。予定の時刻を持たない実績は null */
+export function actualDiff(a) {
+  if (!a || !a.planStart || !a.planEnd) return null;
+  function len(s, e) { var m = toMin(e) - toMin(s); if (m <= 0) m += 1440; return m; }
+  return { start: toMin(a.start) - toMin(a.planStart), end: toMin(a.end) - toMin(a.planEnd), dur: len(a.start, a.end) - len(a.planStart, a.planEnd) };
 }
 
 export function completeTaskAt(day, taskId, range, nowMs) {
