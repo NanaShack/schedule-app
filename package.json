@@ -1,1 +1,1 @@
-{"private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js","smoke":"node tests/smoke.mjs"}}
+{"private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js","sync":"node tests/sync.mjs","smoke":"node tests/smoke.mjs"}}

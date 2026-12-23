@@ -1,6 +1,7 @@
 import { fillShopping, emptyDay, fillSettings } from './lib/settings.js';
 import { fillStaples } from './lib/shopping.js';
 import { fillMemos } from './lib/memos.js';
+import { changedFields } from './lib/sync.js';
 const { useState, useEffect, useRef } = window.htmPreact;
 
 /* ---------- 保存（db／この端末） ---------- */
@@ -37,7 +38,7 @@ function watchBooks(uid, setState) {
 export function useStore() {
   var st = useState({ mode: 'loading', settings: fillSettings(null), days: {}, error: '', user: null, books: [] });
   var state = st[0], setState = st[1];
-  var ref = useRef({ col: null, queue: {}, unsub: null, bkOff: null });
+  var ref = useRef({ col: null, unsub: null, bkOff: null, watch: null, paused: false, busy: false });
 
   function goLocal() {
     var saved = lsGet() || {};
@@ -49,15 +50,40 @@ export function useStore() {
       if (!FB_READY && !wantLocal()) { setState(function (s) { return Object.assign({}, s, { mode: 'unconfigured' }); }); return; }
       goLocal(); return;
     }
+    /* fresh: サーバーの最新を受け取れているか。pending: まだ送れていない変更があるか */
+    function reconnect() {
+      var r = ref.current;
+      if (!r.watch || r.busy) return;
+      r.busy = true;
+      setState(function (s) { return Object.assign({}, s, { fresh: false }); });
+      /* スリープ明けは接続が切れたまま気づかないことがあるので、つなぎ直してから受け取り直す */
+      var skip = function () { /* つなぎ直せなくても受け取りは続ける */ };
+      fbDb.disableNetwork().catch(skip).then(function () { return fbDb.enableNetwork(); }).catch(skip).then(function () {
+        r.busy = false;
+        r.paused = document.visibilityState === 'hidden';
+        if (r.watch) r.watch();
+      });
+    }
+    function onVis() {
+      if (document.visibilityState === 'hidden') { ref.current.paused = true; setState(function (s) { return Object.assign({}, s, { fresh: false }); }); }
+      else reconnect();
+    }
+    document.addEventListener('visibilitychange', onVis);
+    /* 画面を出したままPCがスリープしたとき(時計が大きく飛んだとき)もつなぎ直す */
+    var last = Date.now();
+    var iv = setInterval(function () { var n = Date.now(), gap = n - last; last = n; if (gap > 90000 && document.visibilityState !== 'hidden') reconnect(); }, 20000);
     var offAuth = fbAuth.onAuthStateChanged(function (user) {
       if (ref.current.unsub) { ref.current.unsub(); ref.current.unsub = null; }
       if (ref.current.bkOff) { ref.current.bkOff(); ref.current.bkOff = null; }
+      ref.current.watch = null;
       if (!user) { ref.current.col = null; setState({ mode: 'signin', settings: fillSettings(null), days: {}, error: '', user: null, books: [] }); return; }
       setState(function (s) { return Object.assign({}, s, { mode: 'loading', user: { name: user.displayName || '', email: user.email || '' } }); });
       var col = fbDb.collection('users').doc(user.uid).collection('data');
       ref.current.col = col;
       ref.current.bkOff = watchBooks(user.uid, setState);
-      ref.current.unsub = col.onSnapshot(function (snap) {
+      ref.current.watch = function () {
+      if (ref.current.unsub) ref.current.unsub();
+      ref.current.unsub = col.onSnapshot({ includeMetadataChanges: true }, function (snap) {
         var days = {}, settings = null, inbox = [], koyanagi = [], shopping = null, staples = null, memos = null;
         snap.docs.forEach(function (d) {
           var v = d.data(); if (!v) return;
@@ -67,14 +93,16 @@ export function useStore() {
           else if (d.id === 'shopping') shopping = v;
           else if (d.id === 'staples') staples = v;
           else if (d.id === 'memos') memos = v;
-          else if (d.id.indexOf('d-') === 0) days[d.id.slice(2)] = v;
+          else if (d.id.indexOf('d-') === 0) days[d.id.slice(2)] = Object.assign(emptyDay(d.id.slice(2)), v);
         });
-        setState(function (s) { return Object.assign({}, s, { mode: 'db', settings: fillSettings(settings), days: days, inbox: inbox, koyanagi: koyanagi, shopping: fillShopping(shopping), staples: fillStaples(staples), memos: fillMemos(memos), error: '', user: { name: user.displayName || '', email: user.email || '' } }); });
+        setState(function (s) { return Object.assign({}, s, { mode: 'db', settings: fillSettings(settings), days: days, inbox: inbox, koyanagi: koyanagi, shopping: fillShopping(shopping), staples: fillStaples(staples), memos: fillMemos(memos), fresh: !snap.metadata.fromCache && !ref.current.paused, pending: snap.metadata.hasPendingWrites, error: s.mode === 'db' ? s.error : '', user: { name: user.displayName || '', email: user.email || '' } }); });
       }, function (err) {
         setState(function (s) { return Object.assign({}, s, { mode: s.mode === 'loading' ? 'signin' : s.mode, error: 'データを読み込めませんでした（' + ((err && err.code) || 'エラー') + '）。Firebaseのルール設定を確認してください。' }); });
       });
+      };
+      ref.current.watch();
     });
-    return function () { offAuth(); if (ref.current.unsub) ref.current.unsub(); if (ref.current.bkOff) { ref.current.bkOff(); ref.current.bkOff = null; } };
+    return function () { offAuth(); document.removeEventListener('visibilitychange', onVis); clearInterval(iv); ref.current.watch = null; if (ref.current.unsub) ref.current.unsub(); if (ref.current.bkOff) { ref.current.bkOff(); ref.current.bkOff = null; } };
   }, []);
 
   function persistLocal(next) { lsSet({ settings: next.settings, days: next.days, inbox: next.inbox || [], koyanagi: next.koyanagi || [], shopping: fillShopping(next.shopping), staples: fillStaples(next.staples), memos: fillMemos(next.memos) }); }
@@ -84,7 +112,7 @@ export function useStore() {
       var copy = JSON.parse(JSON.stringify(fillStaples(s.staples)));
       var v = updater(copy) || copy;
       var next = Object.assign({}, s, { staples: v });
-      if (s.mode === 'db') write('staples', v); else persistLocal(next);
+      if (s.mode === 'db') write('staples', v, s.staples); else persistLocal(next);
       return next;
     });
   }
@@ -93,7 +121,7 @@ export function useStore() {
       var copy = JSON.parse(JSON.stringify(fillMemos(s.memos)));
       var v = updater(copy) || copy;
       var next = Object.assign({}, s, { memos: v });
-      if (s.mode === 'db') write('memos', v); else persistLocal(next);
+      if (s.mode === 'db') write('memos', v, s.memos); else persistLocal(next);
       return next;
     });
   }
@@ -102,7 +130,7 @@ export function useStore() {
       var copy = JSON.parse(JSON.stringify(fillShopping(s.shopping)));
       var sh = updater(copy) || copy;
       var next = Object.assign({}, s, { shopping: sh });
-      if (s.mode === 'db') write('shopping', sh); else persistLocal(next);
+      if (s.mode === 'db') write('shopping', sh, s.shopping); else persistLocal(next);
       return next;
     });
   }
@@ -124,10 +152,17 @@ export function useStore() {
       return next;
     });
   }
-  function write(docId, data) {
-    var q = ref.current.queue;
-    var prev = q[docId] || Promise.resolve();
-    q[docId] = prev.then(function () { return ref.current.col.doc(docId).set(JSON.parse(JSON.stringify(data))); }).catch(function () {
+  /* base(変える前)を渡すと、変わった項目だけを送る。渡さなければまるごと。
+   * 前の保存を待たずにすぐ Firestore へ渡す(順番と、閉じたあとの送り直しは Firestore が守る) */
+  function write(docId, data, base) {
+    var doc = ref.current.col.doc(docId), p;
+    if (base) {
+      var c = changedFields(base, data);
+      if (!c.fields.length) return;
+      c.removed.forEach(function (k) { c.data[k] = firebase.firestore.FieldValue.delete(); });
+      p = doc.set(c.data, { mergeFields: c.fields });
+    } else p = doc.set(JSON.parse(JSON.stringify(data)));
+    p.catch(function () {
       setState(function (s) { return Object.assign({}, s, { error: '保存できませんでした。通信を確認してもう一度お試しください。' }); });
     });
   }
@@ -138,7 +173,8 @@ export function useStore() {
       delete nextDay.meals;
       var days = Object.assign({}, s.days); days[date] = nextDay;
       var next = Object.assign({}, s, { days: days });
-      if (s.mode === 'db') write('d-' + date, nextDay); else persistLocal(next);
+      /* まだ最新を受け取っていない日は、サーバーにはもう中身があるかもしれないので、変えた項目だけ送る */
+      if (s.mode === 'db') write('d-' + date, nextDay, s.days[date] || (s.fresh ? {} : emptyDay(date))); else persistLocal(next);
       return next;
     });
   }
@@ -147,7 +183,7 @@ export function useStore() {
       var copy = JSON.parse(JSON.stringify(s.settings));
       var ns = updater(copy) || copy;
       var next = Object.assign({}, s, { settings: ns });
-      if (s.mode === 'db') write('settings', ns); else persistLocal(next);
+      if (s.mode === 'db') write('settings', ns, s.settings); else persistLocal(next);
       return next;
     });
   }

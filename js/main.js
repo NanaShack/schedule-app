@@ -56,6 +56,7 @@ function App() {
   useEffect(function () {
     var st = store.state;
     if (st.mode !== 'db' && st.mode !== 'local') return;
+    if (st.mode === 'db' && !st.fresh) return; /* 古い控えをもとに書くと、ほかの端末の変更を消してしまう */
     var t = todayStr();
     /* 毎日のやること(夕飯など)を今日のやることに入れる */
     var today = getDay(st.days, t);
@@ -65,7 +66,15 @@ function App() {
       if (applyAutoActuals(st.settings, cur, p[1]).actuals.length === (cur.actuals || []).length) return;
       store.setDay(p[0], function (d) { return applyAutoActuals(st.settings, d, p[1]); });
     });
-  }, [tickS[0], store.state.mode, store.state.days, store.state.settings]);
+  }, [tickS[0], store.state.mode, store.state.days, store.state.settings, store.state.fresh]);
+  /* 送れていない・最新を確認できていない状態が5秒続いたら知らせる */
+  var lag = store.state.mode !== 'db' ? '' : store.state.pending ? 'send' : !store.state.fresh ? 'recv' : '';
+  var lagS = useState('');
+  useEffect(function () {
+    if (!lag) { lagS[1](''); return; }
+    var tm = setTimeout(function () { lagS[1](lag); }, 5000);
+    return function () { clearTimeout(tm); };
+  }, [lag]);
   /* action: { label, run } を渡すと、ボタンつきで少し長く出す(例:チェックした直後に「時刻を直す」) */
   function toast(msg, action) { toastS[1]({ msg: msg, action: action || null }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(function () { toastS[1](null); }, action ? 5000 : 2400); }
   useEffect(function () { writePref({ tab: tab, monthly: subs[0].monthly, time: subs[0].time, todo: subs[0].todo, health: subs[0].health }); }, [tab, subs[0]]);
@@ -76,6 +85,9 @@ function App() {
   var s = store.state;
   var banner = s.mode === 'local' && html`<div class="banner">この端末だけに保存しています。PCとスマホで共有するには、設定から「Googleアカウントに保存する」を選んでください。</div>`;
   var errBanner = s.error && s.mode === 'db' && html`<div class="banner" role="alert">${s.error} <button class="btn small sub" onClick=${store.clearError}>閉じる</button></div>`;
+
+  var lagBanner = lag && lagS[0] && html`<div class="banner" role="status">${lag === 'send' ? 'まだ送れていない変更があります。このまま開いて、通信がつながるのを待ってください。' : 'ほかの端末の最新の変更をまだ確認できていません。通信を確認してください。'}</div>`;
+  var topBanner = banner || errBanner || lagBanner;
 
   var common = {
     store: store, toast: toast,
@@ -105,7 +117,7 @@ function App() {
   else if (s.mode === 'signin' || s.mode === 'unconfigured') page = html`<${Login} store=${store} />`;
   else if (view === 'settings') page = html`<${Settings} ...${common} onBack=${function () { viewS[1](null); }} />`;
   else if (view === 'sleep') page = html`<${SleepLog} ...${common} onBack=${function () { viewS[1](null); }} />`;
-  else if (tab === 'home') page = html`<${Home} ...${common} banner=${banner || errBanner} onTodo=${function () { dateS[1](todayStr()); go('todo'); }} />`;
+  else if (tab === 'home') page = html`<${Home} ...${common} banner=${topBanner} onTodo=${function () { dateS[1](todayStr()); go('todo'); }} />`;
   else if (tab === 'monthly') page = html`<${Monthly} ...${common} sub=${subs[0].monthly} setSub=${function (v) { setSub('monthly', v); }} selDate=${monthSel[0]} setSelDate=${monthSel[1]} onTimetable=${function (d) { dateS[1](d); setSub('time', 'plan'); go('time'); }} />`;
   else if (tab === 'time') page = html`<${Timetable} ...${common} sub=${subs[0].time} setSub=${function (v) { setSub('time', v); }} date=${dateS[0]} setDate=${dateS[1]} />`;
   else if (tab === 'health') page = html`<${Health} ...${common} sub=${subs[0].health} setSub=${function (v) { setSub('health', v); }} />`;
@@ -141,7 +153,7 @@ function App() {
   var tabs = [['home', 'ホーム', I.home], ['monthly', 'マンスリー', I.cal], ['time', '時間割', I.clock], ['todo', 'ToDo', I.list], ['thinking', '考えごと', I.chat], ['health', 'ヘルス', I.heart]];
   return html`<div>
     ${lateBar}
-    ${tab !== 'home' && !view && (banner || errBanner) && html`<div style="max-width:520px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))">${banner || errBanner}</div>`}
+    ${tab !== 'home' && !view && topBanner && html`<div style="max-width:520px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))">${topBanner}</div>`}
     ${page}
     ${s.mode !== 'signin' && s.mode !== 'unconfigured' && html`<nav class="nav" aria-label="メイン"><div class="nav-inner">${tabs.map(function (t) {
       return html`<button aria-current=${!view && tab === t[0] ? 'page' : null} onClick=${function () { if (t[0] === 'time' || t[0] === 'todo') { if (tab !== t[0]) dateS[1](todayStr()); } go(t[0]); }}>${t[2]}${t[1]}</button>`;
