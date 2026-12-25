@@ -884,6 +884,70 @@ try {
     if (!a || a.start !== '19:40' || a.end !== '21:00' || a.planStart) fail('gap actual ' + JSON.stringify(a));
     await ctxE.close();
   }
+  // 今日見るもの:日付のすぐ下に出て、押すとその予定の日付で開き、時刻が来ると変わって消える(2026-12-21 月 20:58)
+  {
+    const ctxW = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const pw = await ctxW.newPage();
+    await pw.clock.install({ time: new Date(2026, 11, 21, 20, 58, 0) });
+    pw.on('pageerror', e => errors.push('pageerrorW: ' + e.message));
+    await pw.route('**/gstatic.com/**', r => r.abort());
+    await pw.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pw.route('**/fonts.gstatic.com/**', r => r.abort());
+    await pw.addInitScript(() => {
+      localStorage.setItem('schedule-book-local', '1');
+      if (localStorage.getItem('seededW')) return;
+      localStorage.setItem('seededW', '1');
+      const ev = (id, title, start, end, memo) => ({ id, title, cat: 'stream', allDay: false, start, end, memo, tags: [] });
+      localStorage.setItem('schedule-book-v1', JSON.stringify({ days: {
+        '2026-12-21': { date: '2026-12-21', tasks: [], actuals: [], events: [
+          ev('w1', '歌番組', '19:00', '23:00', 'テレ朝 21時台 ○○'), ev('w2', '短い番組', '20:30', '21:00', '日テレ'),
+          ev('w3', 'とても長い名前の年末特別番組スペシャル'.repeat(3), '22:00', '23:30', 'とても長いチャンネル名のテレビ局'.repeat(3))] },
+        '2026-12-22': { date: '2026-12-22', tasks: [], actuals: [], events: [ev('w4', '深夜番組', '00:30', '01:00', '')] }
+      }, koyanagi: [{ id: 'k1', name: '年末杯', status: 'maybe', slots: [{ id: 's1', type: 'main', date: '2026-12-21', start: '23:40', end: '23:50' }] }] }));
+    });
+    await pw.goto(url);
+    const box = 'section[aria-label="今日見るもの"]';
+    await pw.waitForSelector(box);
+    const list = () => pw.$$eval(box + ' .watchrow', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+    let w = await list();
+    if (w.length !== 5) fail('watch rows ' + JSON.stringify(w));
+    if (!w[0].includes('歌番組') || !w[0].includes('19:00から(テレ朝)') || !w[0].includes('21時台に ○○ 出演') || w[0].includes('放送中')) fail('watch singer row ' + w[0]);
+    if (!w[1].includes('放送中・21:00まで(日テレ)')) fail('watch live row ' + w[1]);
+    if (!w[3].includes('年末杯(本番)(出場しそう)')) fail('watch koyanagi row ' + w[3]);
+    if (!w[4].includes('今夜 0:30から')) fail('watch late-night row ' + w[4]);
+    const layout = async (label) => {
+      const m = await pw.evaluate((b) => {
+        const c = document.querySelector(b), r = c.getBoundingClientRect(), p = c.querySelectorAll('.watchrow')[2].querySelector('.place');
+        return { page: document.documentElement.scrollWidth, over: [...c.querySelectorAll('*')].some(x => x.getBoundingClientRect().right > r.right + 0.5), top: r.top, bottom: r.bottom, first: document.querySelector('.app').children[1] === c, today: document.querySelector('section.today').getBoundingClientRect().top, placeH: p.getBoundingClientRect().height, cut: p.scrollWidth > p.clientWidth };
+      }, box);
+      if (m.page > 390 || m.over) fail(label + ' watch overflows ' + JSON.stringify(m));
+      if (!m.first || m.top < 0 || m.bottom > 844 || m.bottom > m.today) fail(label + ' watch not at the top ' + JSON.stringify(m));
+      if (m.placeH > 24 || !m.cut) fail(label + ' long channel is not one line with ellipsis ' + JSON.stringify(m));
+    };
+    await layout('weekday');
+    await pw.click('.seg[aria-label="今日のホーム"] button:text-is("休日")');
+    await pw.waitForSelector('section.today .h2:text-is("やること")');
+    await layout('holiday');
+    await pw.click('.seg[aria-label="今日のホーム"] button:text-is("平日")');
+    // 翌日の予定は翌日の日付で開く
+    await pw.click(box + ' .watchrow:has-text("深夜番組")');
+    if ((await pw.inputValue('#ev-date')) !== '2026-12-22' || (await pw.inputValue('#ev-title')) !== '深夜番組') fail('late-night row opened a wrong event');
+    await pw.click('button.btn:text-is("保存")');
+    const days = await pw.evaluate(() => JSON.parse(localStorage.getItem('schedule-book-v1')).days);
+    if (days['2026-12-22'].events.length !== 1 || days['2026-12-21'].events.length !== 3) fail('saving a late-night event moved it');
+    // 小柳イベント帳の予定は、イベント帳が開く
+    await pw.click(box + ' .watchrow:has-text("年末杯")');
+    await pw.waitForSelector('[role=dialog] h2:text-is("イベントを編集")');
+    await pw.click('[role=dialog] button:text-is("キャンセル")');
+    // 21:00 を過ぎると、開いたままでも変わる
+    await pw.clock.runFor(3 * 60 * 1000);
+    w = await list();
+    if (w.length !== 4 || !w[0].includes('放送中・21時台に ○○ 出演')) fail('watch rows after 21:00 ' + JSON.stringify(w));
+    // 日付が変わったあとは、前の日の予定が終わって消え、1件もなければ欄ごと出ない
+    await pw.clock.runFor(4 * 60 * 60 * 1000); // 翌 1:01
+    if (await pw.$(box)) fail('empty watch card is shown');
+    await ctxW.close();
+  }
   await page.waitForTimeout(300);
   for (const e of errors) fail(e);
   if (!process.exitCode) console.log('OK');
