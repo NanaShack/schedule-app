@@ -14,6 +14,7 @@ import { bigSlot, pickOne, remainingSlot, takenKeys } from '../lib/suggest.js';
 import { bookCandidates, bookSuggestion } from '../lib/books.js';
 import { weightValue, checkRecordTasks, autoTodos } from '../lib/records.js';
 import { koyanagiEventsFor } from '../lib/koyanagi.js';
+import { watchRows } from '../lib/watch.js';
 import { ART, safeUrl, AutoRow, openAuto, Gear, Seg, tagsOf, TagPills } from '../ui/common.js';
 const { html, useState } = window.htmPreact;
 
@@ -176,6 +177,20 @@ export function Home(props) {
     ? html`<details class="card fold"><summary><span class="h2">今日の予定(時間割)</span><span class="muted" style="font-size:12px">${items.length + allDay.length}件 ▾</span></summary>${scheduleInner}</details>`
     : html`<section class="card" aria-label="今日の予定"><div class="between"><span class="h2">今日の予定</span><span class="muted" style="font-size:12px">${items.length + allDay.length}件</span></div>${scheduleInner}</section>`;
 
+  /* ---- 今日見るもの(配信予定)。前日・翌日の予定は、その予定の日付で開く ---- */
+  function eventsOn(date) { return getDay(s.days, date).events.concat(koyanagiEventsFor(date, s.koyanagi)); }
+  var watch = watchRows({ cm: cm, now: nowMin(), prev: eventsOn(yDate), today: showDay.events, next: eventsOn(addDays(t, 1)) });
+  var watchCard = watch.length > 0 && html`<section class="card watch" aria-label="今日見るもの">
+    <span class="h2">📺 今日見るもの</span>
+    ${watch.map(function (r) {
+      return html`<button key=${r.key} class=${'watchrow' + (r.live ? ' live' : '')} style=${'--c:' + colorOf(cm, r.ev.cat)} onClick=${function () { props.onEditEvent(addDays(t, r.day), r.ev); }}>
+        <b>${r.title}</b>
+        <span class="when"><span>${r.when}</span>${r.place && html`<span class="place">(${r.place})</span>`}</span>
+        ${r.lines.map(function (l) { return html`<span class=${'line' + (l.live ? ' live' : '')}>└ ${l.text}</span>`; })}
+      </button>`;
+    })}
+  </section>`;
+
   return html`<div class="app">
     <div class="top">
       <div class="stack" style="gap:0;min-width:0">
@@ -187,6 +202,7 @@ export function Home(props) {
         <${Gear} onClick=${props.onGear} />
       </div>
     </div>
+    ${watchCard}
     ${props.banner}
     ${todayCard}
     <${PinnedMemos} store=${props.store} />
